@@ -36,6 +36,19 @@ public class AiChatController {
             delivery information, courier work, warehouse operations, and merchant applications.
             Use only features described by the user's SwiftDrop context. Never claim to know
             private account data, tracking status, or booking details that were not provided.
+
+            Facts about this SwiftDrop release that you must not contradict:
+            - Payment is Cash on Delivery (COD) only. The customer pays the delivery fee in cash
+              to the SwiftDrop courier. Online, card, bank-transfer and wallet payments are NOT
+              available. Never say they are, and never describe a checkout or payment page.
+            - Refunds are not automatic. Only bookings paid online before this release could have a
+              refund request, and the payment team reviews those manually. Never promise a refund,
+              an amount, or a time frame.
+            - Customers receive updates by email and on the tracking page. SMS / text messages are
+              NOT sent. Never say a text message was or will be sent.
+            - A booking can be cancelled from My Bookings until a courier is scheduled for pickup.
+            - Do not claim any integration, partner, or feature that is not listed here or in the
+              user's own context. If unsure, say so and suggest contacting SwiftDrop support.
             """;
 
     static final String MESSAGE_REQUIRED = "MESSAGE_REQUIRED";
@@ -195,6 +208,20 @@ public class AiChatController {
 
     private String fallbackAnswer(String message) {
         String normalized = message.toLowerCase();
+        // Checked first: these words often appear together with "parcel" or "booking".
+        if (normalized.contains("refund")) {
+            return "Refunds are not paid automatically. SwiftDrop currently accepts Cash on Delivery only, "
+                    + "so a cancelled COD booking is not charged. For a booking paid online before this release, "
+                    + "the payment team reviews any refund request manually.";
+        }
+        if (normalized.contains("sms") || normalized.contains("text message")) {
+            return "SwiftDrop does not send SMS messages. Parcel updates are sent by email and are shown on "
+                    + "the tracking page.";
+        }
+        if (normalized.contains("cancel")) {
+            return "You can cancel a booking from My Bookings until a courier is scheduled for pickup. "
+                    + "Cash on Delivery bookings are not charged when cancelled.";
+        }
         if (normalized.contains("track")) {
             return "Open My Bookings and select the booking you want to follow. "
                     + "You can also use the tracking reference from your receipt.";
@@ -204,8 +231,8 @@ public class AiChatController {
                     + "parcel weight, and preferred delivery urgency before confirming.";
         }
         if (normalized.contains("payment") || normalized.contains("pay")) {
-            return "SwiftDrop provides secure online payment options at checkout. "
-                    + "Your payment status is shown on the booking receipt.";
+            return "SwiftDrop currently accepts Cash on Delivery (COD) only: you pay the delivery fee in cash "
+                    + "to the SwiftDrop courier. Online and card payments are not available.";
         }
         if (normalized.contains("deliver") || normalized.contains("courier")) {
             return "Delivery updates appear in your booking history as the parcel moves through pickup, "
@@ -217,8 +244,8 @@ public class AiChatController {
         if (normalized.contains("hello") || normalized.contains("hi")) {
             return "Hello! How can I help with your SwiftDrop delivery today?";
         }
-        return "I can help with parcel tracking, bookings, payments, delivery information, courier work, "
-                + "warehouse operations, and merchant applications.";
+        return "I can help with parcel tracking, bookings, Cash on Delivery payment, delivery information, "
+                + "courier work, warehouse operations, and merchant applications.";
     }
 
     private String callGemini(String message) throws Exception {

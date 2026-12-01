@@ -17,12 +17,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
  * Sends outbox rows to RabbitMQ. A row is marked published only after the broker confirms it, so a
  * crash or outage means a retry (at-least-once); consumers skip duplicates by eventId.
+ *
+ * <p>Messages are sent as mandatory. A topic exchange silently drops a message no queue is bound to,
+ * and the broker still confirms it. For cash-collection events that would lose money records, so a
+ * returned COD event is treated as not published and retried until Payment & Settlement has declared
+ * its queues. Other returned events are logged and marked published, as before.
  */
 @Component
 @ConditionalOnProperty(name = "delivery.outbox.enabled", havingValue = "true", matchIfMissing = true)
@@ -30,6 +36,8 @@ public class OutboxPublisher {
 
     private static final Logger LOG = LoggerFactory.getLogger(OutboxPublisher.class);
     private static final int BATCH_SIZE = 20;
+    /** Financial events that must reach a queue. */
+    static final Set<String> MUST_BE_ROUTED = Set.of("delivery.cod-collected", "customer-cod.collected");
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
@@ -42,6 +50,8 @@ public class OutboxPublisher {
         this.transaction = transaction;
         this.rabbit = rabbit;
         this.table = table;
+        // Returns need spring.rabbitmq.publisher-returns=true as well (application.yaml).
+        this.rabbit.setMandatory(true);
     }
 
     @Scheduled(fixedDelayString = "${delivery.outbox.delay-ms:2000}")
@@ -73,6 +83,13 @@ public class OutboxPublisher {
             var confirm = correlation.getFuture().get(5, TimeUnit.SECONDS);
             if (!confirm.ack()) {
                 throw new IllegalStateException("Broker did not confirm the message");
+            }
+            if (correlation.getReturned() != null) {
+                if (MUST_BE_ROUTED.contains(routingKey)) {
+                    throw new IllegalStateException("No queue is bound for " + routingKey
+                            + " on " + exchange + "; start Payment & Settlement so it declares its COD queues");
+                }
+                LOG.info("Delivery event had no bound queue eventId={} routingKey={}", id, routingKey);
             }
             jdbc.update("UPDATE " + table + " SET published_at = ? WHERE id = ?", Timestamp.from(Instant.now()), id);
         } catch (Exception failure) {

@@ -49,6 +49,8 @@ spring:
     password: ${RABBITMQ_PASSWORD:}
     connection-timeout: 3s
     publisher-confirm-type: correlated
+    # Unroutable messages come back, so a COD event is never lost before Payment declares its queue.
+    publisher-returns: true
     listener:
       simple:
         # Listens for parcel.cancelled. A message that keeps failing is retried a few times, then dead-lettered.

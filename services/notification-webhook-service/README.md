@@ -73,7 +73,7 @@ Set in the root `.env` (local) or by `compose.yaml` (Docker). Real secrets have 
 | `RABBITMQ_USER` / `RABBITMQ_PASSWORD` | Broker login | `guest` / `guest` |
 | `MAIL_HOST` / `MAIL_PORT` | SMTP server (Mailpit locally) | `localhost` / `1025` |
 | `NOTIFICATION_FROM_EMAIL` | Sender address | `noreply@swiftdrop.dev` |
-| `TRACKING_BASE_URL` | Tracking link in emails | `http://localhost:4200/track` |
+| `TRACKING_BASE_URL` | Base of the Angular `/tracking` route; emails link to `<base>/<tracking number>` | `http://localhost:4200/tracking` |
 | `IDENTITY_JWKS_URI` | Public keys to check JWTs | `http://localhost:8081/.well-known/jwks.json` |
 | `WEBHOOK_ENCRYPTION_KEY` | Base64 32-byte key that encrypts webhook secrets (**required**) | none: startup fails with a clear message |
 | `WEBHOOK_ALLOW_HTTP` | Allow `http://` webhook URLs | `true` (set `false` in production) |

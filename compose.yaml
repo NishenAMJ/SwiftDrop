@@ -159,6 +159,7 @@ services:
       PAYMENT_CANCELLATION_CONSUMER_ENABLED: ${PAYMENT_CANCELLATION_CONSUMER_ENABLED:-false}
       PAYMENT_COD_CONSUMER_ENABLED: ${PAYMENT_COD_CONSUMER_ENABLED:-false}
       PAYMENT_COD_VERIFICATION_MODE: ${PAYMENT_COD_VERIFICATION_MODE:-pending}
+      PAYMENT_CONSUMER_RETRY_DELAY_MS: ${PAYMENT_CONSUMER_RETRY_DELAY_MS:-5000}
       PAYMENT_PARCEL_INTERNAL_KEY: ${PARCEL_INTERNAL_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -254,7 +255,7 @@ services:
       MAIL_PORT: "1025"
       IDENTITY_JWKS_URI: http://identity-merchant-service:8081/.well-known/jwks.json
       NOTIFICATION_FROM_EMAIL: ${NOTIFICATION_FROM_EMAIL:-noreply@swiftdrop.dev}
-      TRACKING_BASE_URL: ${TRACKING_BASE_URL:-http://localhost:4200/track}
+      TRACKING_BASE_URL: ${TRACKING_BASE_URL:-http://localhost:4200/tracking}
       # Not ":?" on purpose: a missing key must not stop teammates' "docker compose up".
       # The service itself refuses to start with a clear message when it is missing.
       WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:-}

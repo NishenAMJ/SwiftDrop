@@ -1,0 +1,19 @@
+{
+  "eventId": "9a2d4f61-7c3b-4e8a-b5d2-1f6e9c0a3b47",
+  "eventType": "customer-cod.collected",
+  "version": 1,
+  "occurredAt": "2026-11-21T12:05:00Z",
+  "producer": "delivery-operations-service",
+  "data": {
+    "bookingId": "4b7e9d21-3c5a-4f8e-a1b6-8d2c0e5f7a93",
+    "trackingNumber": "SWD-2026-001235",
+    "pricingSnapshotId": "SNP-9F8E7D6C5B4A3F2E",
+    "courierId": "a93c5e17-8b2d-4f46-b1a9-0c7d3e5f2b84",
+    "deliveryAttemptId": "e2a5c8b1-7f4d-4b03-9c26-0f3e8d5a1b74",
+    "paymentMethod": "COD",
+    "expectedAmount": 650.00,
+    "collectedAmount": 650.00,
+    "currency": "LKR",
+    "collectedAt": "2026-11-21T12:05:00Z"
+  }
+}

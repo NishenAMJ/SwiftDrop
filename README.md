@@ -6,6 +6,8 @@ SwiftDrop is a delivery platform with customers, merchants, couriers and dispatc
 
 For server hosting, HTTPS, private service access, health checks and backup/restore
 procedures, see [Production deployment and recovery](docs/deployment/production.md).
+For what is implemented versus still awaiting runtime verification, see
+[Production readiness status](docs/deployment/production-readiness.md).
 The production configuration is separate from the local setup below and does not
 require Docker to be running while you prepare or statically validate it.
 

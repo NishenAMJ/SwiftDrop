@@ -52,7 +52,7 @@ spring:
 swiftdrop:
   notification:
     from-email: ${NOTIFICATION_FROM_EMAIL:noreply@swiftdrop.dev}
-    tracking-base-url: ${TRACKING_BASE_URL:http://localhost:4200/track}
+    tracking-base-url: ${TRACKING_BASE_URL:http://localhost:4200/tracking}
     parcel:
       email-statuses:
         - CREATED

@@ -9,7 +9,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class NotificationProperties {
 
     private String fromEmail = "noreply@swiftdrop.dev";
-    private String trackingBaseUrl = "http://localhost:4200/track";
+    /** Base of the Angular tracking route; emails link to {@code <base>/<trackingNumber>}. */
+    private String trackingBaseUrl = "http://localhost:4200/tracking";
     private Parcel parcel = new Parcel();
 
     public String getFromEmail() {

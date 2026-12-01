@@ -276,7 +276,7 @@ class AiChatControllerTest {
         assertThat(response).isNotNull();
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().answer()).contains("secure online payment");
+        assertThat(response.getBody().answer()).contains("Cash on Delivery");
     }
 
     @Test
@@ -297,8 +297,11 @@ class AiChatControllerTest {
             "How do I track my package?, Open My Bookings",
             "I want to book a shipment, Book Parcel",
             "Tell me about parcel weight limits, Book Parcel",
-            "Which payment options exist?, secure online payment",
-            "How can I pay?, secure online payment",
+            "Which payment options exist?, Cash on Delivery (COD) only",
+            "How can I pay?, Online and card payments are not available",
+            "Can I get a refund for my parcel?, Refunds are not paid automatically",
+            "Will I get an SMS when it ships?, does not send SMS",
+            "How do I cancel my booking?, until a courier is scheduled",
             "When will you deliver?, Delivery updates",
             "Can I work as a courier?, Delivery updates",
             "How do I become a merchant?, Account & roles",
@@ -317,6 +320,39 @@ class AiChatControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().answer()).contains(expectedFragment);
+    }
+
+    // --- COD-only guidance ----------------------------------------------------------------
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Payment Methods", "How can I pay?", "Can I pay by card?", "Can I get a refund?",
+            "Do you send SMS updates?", "Cancel my parcel", "Track My Parcel", "Something else"})
+    void fallbackAnswersNeverClaimOnlinePaymentsAutomaticRefundsOrSms(String message) {
+        HANDLER.set(path -> new StubResponse(429, "{}"));
+        AiChatController controller = controller("test-key", "gemini-2.5-flash", baseUrl);
+
+        String answer = ask(controller, message).getBody().answer().toLowerCase();
+
+        assertThat(answer).doesNotContain("secure online payment", "pay online", "checkout",
+                "visa", "mastercard", "refund has been", "will be refunded", "we will text", "sms has been sent");
+    }
+
+    @Test
+    void systemPromptTellsTheModelTheReleaseIsCodOnly() {
+        HANDLER.set(path -> new StubResponse(200, OK_BODY));
+        AiChatController controller = controller("test-key", "gemini-2.5-flash", baseUrl);
+
+        ask(controller, "How do I pay?");
+
+        String prompt = OBJECT_MAPPER.readTree(REQUESTS.getFirst().body())
+                .path("systemInstruction").path("parts").get(0).path("text").asText();
+        assertThat(prompt)
+                .contains("Cash on Delivery (COD) only")
+                .contains("Online, card, bank-transfer and wallet payments are NOT")
+                .contains("Refunds are not automatic")
+                .contains("SMS / text messages are")
+                .contains("NOT sent");
     }
 
     // --- Message validation -------------------------------------------------------------

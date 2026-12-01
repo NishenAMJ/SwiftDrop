@@ -62,6 +62,8 @@ final class ParcelCodAmountVerifier implements CodAmountVerifier {
         JsonNode booking = fetch(bookingId);
 
         require("COD".equals(text(booking, "paymentMethod")), "The booking is not a Cash on Delivery booking.");
+        // Same rule as verifyCustomer: cash for a cancelled booking must never reach the merchant ledger.
+        require(!"CANCELLED".equals(text(booking, "status")), "The booking was cancelled.");
         require(Objects.equals(collection.trackingNumber(), text(booking, "trackingNumber")),
             "The tracking number does not match the booking.");
         require(collection.merchantId() != null && collection.merchantId().toString().equals(text(booking, "merchantId")),

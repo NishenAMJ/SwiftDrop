@@ -1,8 +1,17 @@
 package com.swiftdrop.communication.notification;
 
+import java.nio.charset.StandardCharsets;
+import org.springframework.web.util.UriUtils;
+
 public final class EmailTemplates {
 
     private EmailTemplates() {
+    }
+
+    /** {@code <base>/<trackingNumber>}, with the number encoded as one path segment. */
+    static String trackingUrl(String trackingBaseUrl, String trackingNumber) {
+        String base = trackingBaseUrl.replaceAll("/+$", "");
+        return base + "/" + UriUtils.encodePathSegment(trackingNumber, StandardCharsets.UTF_8);
     }
 
     public static EmailContent welcome(String fullName) {
@@ -60,9 +69,13 @@ public final class EmailTemplates {
         };
     }
 
+    /**
+     * @param trackingBaseUrl base of the Angular {@code /tracking} route, e.g.
+     *                        {@code https://swiftdrop.example/tracking}. The link is
+     *                        {@code <base>/<trackingNumber>}, which the tracking page reads and loads.
+     */
     public static EmailContent parcelStatus(String status, String trackingNumber, String trackingBaseUrl, String failureReason) {
-        String baseUrl = trackingBaseUrl.endsWith("/") ? trackingBaseUrl : trackingBaseUrl + "/";
-        String trackingUrl = baseUrl + trackingNumber;
+        String trackingUrl = trackingUrl(trackingBaseUrl, trackingNumber);
 
         return switch (status.toUpperCase()) {
             case "CREATED" -> new EmailContent(

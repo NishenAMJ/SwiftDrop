@@ -24,4 +24,11 @@ export const TRACKING_ROUTES: Routes = [
       },
     ],
   },
+  {
+    // Links in notification emails: /tracking/SWD-2026-000123. Must stay after 'reports'.
+    path: ':trackingNumber',
+    title: 'Track a parcel | SwiftDrop',
+    loadComponent: () =>
+      import('./public-tracking-page/public-tracking-page').then((m) => m.PublicTrackingPage),
+  },
 ];

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.ReturnedMessage;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -106,6 +107,65 @@ class OutboxPublisherTest {
         verify(rabbit, org.mockito.Mockito.times(1)).send(any(String.class), any(String.class), any(Message.class),
                 any(CorrelationData.class));
         verify(rabbit, never()).convertAndSend(any(String.class), any(String.class), any(Object.class));
+    }
+
+    @Test
+    void sendsMandatorySoUnroutableMessagesAreReported() {
+        verify(rabbit).setMandatory(true);
+    }
+
+    @Test
+    void aCodEventWithNoBoundQueueIsKeptAndRetriedInsteadOfLost() {
+        for (var routingKey : OutboxPublisher.MUST_BE_ROUTED) {
+            var id = UUID.randomUUID();
+            outbox.save(new OutboxEvent(id, "swiftdrop.delivery-operations", routingKey, "{}", DUE));
+            brokerConfirmsButReturns();
+
+            publisher.publishPending();
+
+            var event = outbox.findById(id).orElseThrow();
+            assertThat(event.getPublishedAt()).as(routingKey).isNull();
+            assertThat(event.getAttempts()).as(routingKey).isEqualTo(1);
+            assertThat(event.getNextAttemptAt()).as(routingKey).isAfter(Instant.now());
+        }
+    }
+
+    @Test
+    void aCodEventIsPublishedOnceItsQueueExists() {
+        var id = UUID.randomUUID();
+        outbox.save(new OutboxEvent(id, "swiftdrop.delivery-operations", "delivery.cod-collected", "{}", DUE));
+        brokerConfirmsButReturns();
+        publisher.publishPending();
+        jdbc.update("UPDATE outbox_events SET next_attempt_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(DUE), id);
+        brokerAnswers(true);
+
+        publisher.publishPending();
+
+        assertThat(outbox.findById(id).orElseThrow().getPublishedAt()).isNotNull();
+    }
+
+    @Test
+    void anUnroutedStatusEventIsStillMarkedPublished() {
+        var id = UUID.randomUUID();
+        outbox.save(new OutboxEvent(id, "swiftdrop.delivery-operations", "delivery.assigned", "{}", DUE));
+        brokerConfirmsButReturns();
+
+        publisher.publishPending();
+
+        assertThat(outbox.findById(id).orElseThrow().getPublishedAt()).isNotNull();
+    }
+
+    /** The broker hands the message back (no queue bound) and then confirms it, as RabbitMQ does. */
+    private void brokerConfirmsButReturns() {
+        doAnswer(invocation -> {
+            Message message = invocation.getArgument(2);
+            CorrelationData correlation = invocation.getArgument(3);
+            correlation.setReturned(new ReturnedMessage(message, 312, "NO_ROUTE",
+                    invocation.getArgument(0), invocation.getArgument(1)));
+            correlation.getFuture().complete(new CorrelationData.Confirm(true, null));
+            return null;
+        }).when(rabbit).send(any(String.class), any(String.class), any(Message.class), any(CorrelationData.class));
     }
 
     private void brokerAnswers(boolean ack) {
