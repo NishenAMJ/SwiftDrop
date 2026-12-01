@@ -51,14 +51,16 @@ class OutboxPublisherTests extends ApiTestSupport {
 
     @BeforeEach
     void listenForUserEvents() {
+        queue = new AnonymousQueue();
+        admin.declareQueue(queue);
+        // Drain all older event types without dropping unroutable events or blocking the batch.
+        admin.declareBinding(BindingBuilder.bind(queue)
+                .to(new TopicExchange(OutboxPublisher.EXCHANGE)).with("#"));
         // Events left by earlier tests (the background publisher is off) go out first.
         while (publisher.publishPending().published() > 0) {
             // keep going
         }
-        queue = new AnonymousQueue();
-        admin.declareQueue(queue);
-        admin.declareBinding(BindingBuilder.bind(queue)
-                .to(new TopicExchange(OutboxPublisher.EXCHANGE)).with("user.*"));
+        admin.purgeQueue(queue.getName(), false);
     }
 
     @AfterEach

@@ -44,6 +44,9 @@ spring:
     connection-timeout: 5s
     # An event counts as sent only once RabbitMQ confirms it.
     publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
 
 swiftdrop:
   identity:

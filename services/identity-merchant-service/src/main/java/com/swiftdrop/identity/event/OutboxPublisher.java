@@ -27,7 +27,9 @@ import com.swiftdrop.identity.config.IdentityProperties;
  * Sends recorded outbox events to the {@code swiftdrop.identity} exchange, oldest first, with the
  * event type as routing key (contracts/README.md, "Event conventions").
  *
- * <p>An event is marked published only after RabbitMQ confirms it, so delivery is at least once:
+ * <p>An event is marked published only after RabbitMQ confirms it without returning it as
+ * unroutable. At least one consumer queue must be bound before publishing can advance.
+ * Delivery is at least once:
  * a crash between the confirm and the commit sends it again, and consumers skip repeats by
  * {@code eventId}. If RabbitMQ is unreachable, events wait in the table and the publisher retries
  * with a growing delay. Logins and registrations never wait for the broker.
@@ -99,7 +101,7 @@ public class OutboxPublisher {
         });
     }
 
-    /** Returns null when RabbitMQ confirmed the message, otherwise a short reason without event data. */
+    /** Returns null for a confirmed, routed message; failures never include the event payload. */
     private String send(OutboxEvent event) {
         MessageProperties properties = new MessageProperties();
         properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
@@ -113,7 +115,11 @@ public class OutboxPublisher {
             rabbit.send(EXCHANGE, event.getEventType(), message, correlation);
             CorrelationData.Confirm confirm = correlation.getFuture()
                     .get(CONFIRM_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-            return confirm.isAck() ? null : "broker rejected event " + event.getId();
+            if (!confirm.isAck()) return "broker rejected event " + event.getId();
+            // With returns enabled, Spring populates the return before completing the confirm.
+            // An ACK alone also occurs when an exchange cannot route a mandatory message.
+            if (correlation.getReturned() != null) return "unroutable event " + event.getId();
+            return null;
         } catch (AmqpException ex) {
             return ex.getClass().getSimpleName();
         } catch (TimeoutException ex) {
