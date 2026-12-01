@@ -8,7 +8,8 @@ import { ConfirmDialog } from '../../../shared/components/confirm-dialog/confirm
 
 /**
  * Cancel a booking that no courier has been scheduled for yet (status Booked).
- * COD: nothing is charged. Online: the payment minus any cancellation fee is refunded.
+ * COD: nothing is charged. Online (legacy bookings only; this release is COD-only): a refund request for the
+ * payment minus any cancellation fee is recorded for manual handling by the payment team.
  */
 @Component({
   selector: 'app-cancel-booking',
@@ -54,7 +55,7 @@ export class CancelBookingComponent implements OnInit, OnDestroy {
     const r = this.result();
     if (!r) return '';
     if (r.cancellationStatus === 'REFUND_PENDING') {
-      return `Your booking ${r.trackingNumber ?? ''} is cancelled. A refund of LKR ${(r.refundAmount ?? 0).toFixed(2)} has been requested to your original payment method. Refunds can take a few working days to appear.`;
+      return `Your booking ${r.trackingNumber ?? ''} is cancelled. A refund of LKR ${(r.refundAmount ?? 0).toFixed(2)} has been requested for review. Refunds are not paid automatically; our payment team reviews and handles each one manually.`;
     }
     if (r.cancellationStatus === 'REFUNDED') {
       return `Your booking ${r.trackingNumber ?? ''} is cancelled and the refund has been completed.`;

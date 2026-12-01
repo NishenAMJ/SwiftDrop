@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { EMPTY, of, throwError } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { TRACKING_ROUTES } from '../tracking.routes';
 import { TrackingApiService } from '../services/tracking-api.service';
 import { TrackingLiveService } from '../services/tracking-live.service';
 import { PublicTrackingPage } from './public-tracking-page';
@@ -105,4 +106,65 @@ describe('PublicTrackingPage', () => {
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
+});
+
+describe('PublicTrackingPage opened from a tracking link', () => {
+  let api: { getPublicTracking: ReturnType<typeof vi.fn> };
+
+  function open(trackingNumber: string | null): ComponentFixture<PublicTrackingPage> {
+    api = { getPublicTracking: vi.fn().mockReturnValue(of(trackingResult)) };
+    const params = trackingNumber === null ? {} : { trackingNumber };
+    TestBed.configureTestingModule({
+      imports: [PublicTrackingPage],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap(params)) } },
+        { provide: TrackingApiService, useValue: api },
+        { provide: TrackingLiveService, useValue: { connect: () => EMPTY } },
+        {
+          provide: AuthService,
+          useValue: { isSignedIn: signal(false), user: signal(null), token: () => null },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PublicTrackingPage);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('loads the parcel named in the URL', () => {
+    const fixture = open('SWD-2026-100001');
+
+    expect(api.getPublicTracking).toHaveBeenCalledWith('SWD-2026-100001');
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('Western Route');
+    expect(page.querySelector<HTMLInputElement>('#tracking-number')!.value).toBe('SWD-2026-100001');
+  });
+
+  it('normalises a lower-case tracking number from the URL', () => {
+    open(' swd-2026-100001 ');
+
+    expect(api.getPublicTracking).toHaveBeenCalledWith('SWD-2026-100001');
+  });
+
+  it('does not call the API for a malformed tracking number in the URL', () => {
+    open('not-a-number');
+
+    expect(api.getPublicTracking).not.toHaveBeenCalled();
+  });
+
+  it('waits for input when no tracking number is in the URL', () => {
+    open(null);
+
+    expect(api.getPublicTracking).not.toHaveBeenCalled();
+  });
+});
+
+describe('TRACKING_ROUTES', () => {
+  it('matches /tracking/reports before the tracking-number route', () => {
+    const paths = TRACKING_ROUTES.map((route) => route.path);
+
+    expect(paths).toContain(':trackingNumber');
+    expect(paths.indexOf('reports')).toBeLessThan(paths.indexOf(':trackingNumber'));
+  });
 });

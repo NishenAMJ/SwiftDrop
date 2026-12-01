@@ -50,7 +50,7 @@ spring:
 swiftdrop:
   notification:
     from-email: noreply@swiftdrop.dev
-    tracking-base-url: http://localhost:4200/track
+    tracking-base-url: http://localhost:4200/tracking
     parcel:
       email-statuses:
         - CREATED

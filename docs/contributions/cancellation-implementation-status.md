@@ -1,5 +1,9 @@
 # Cancellation implementation status and continuation
 
+> **Historical record.** Cancellation of `BOOKED` bookings has since been implemented and is
+> published as `parcel.cancelled`. For the current state and what still needs runtime
+> verification, see [docs/deployment/production-readiness.md](../deployment/production-readiness.md).
+
 Status: **incomplete; cancellation is intentionally unavailable**. No customer is charged or refunded by the new cancellation endpoints.
 
 ## Existing implementation audit

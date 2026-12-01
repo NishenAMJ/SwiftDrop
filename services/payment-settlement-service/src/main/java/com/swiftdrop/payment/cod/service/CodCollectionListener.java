@@ -1,6 +1,7 @@
 package com.swiftdrop.payment.cod.service;
 
 import com.rabbitmq.client.Channel;
+import com.swiftdrop.payment.config.TransientRetryDelay;
 import java.nio.charset.StandardCharsets;
 import org.slf4j.*;
 import org.springframework.amqp.core.Message;
@@ -16,10 +17,12 @@ public class CodCollectionListener {
     private static final Logger LOG = LoggerFactory.getLogger(CodCollectionListener.class);
     private final JsonMapper json;
     private final CodCollectionService service;
+    private final TransientRetryDelay retryDelay;
 
-    public CodCollectionListener(JsonMapper json, CodCollectionService service) {
+    public CodCollectionListener(JsonMapper json, CodCollectionService service, TransientRetryDelay retryDelay) {
         this.json = json;
         this.service = service;
+        this.retryDelay = retryDelay;
     }
 
     @RabbitListener(queues = "payment-settlement-service.cod", ackMode = "MANUAL")
@@ -48,12 +51,16 @@ public class CodCollectionListener {
         } catch (InvalidCodEvent invalid) {
             LOG.warn("Dead-lettering invalid COD event eventId={} reason={}", event.eventId(), invalid.getMessage());
             channel.basicReject(tag, false);
-        } catch (DataIntegrityViolationException conflict) {
-            LOG.warn("Dead-lettering conflicting COD event eventId={}", event.eventId());
-            channel.basicReject(tag, false);
+        } catch (DataIntegrityViolationException concurrentInsert) {
+            // Usually the same event delivered twice at once: the other delivery committed first. Retrying
+            // takes the replay path, which acks an identical copy and dead-letters a conflicting one.
+            LOG.warn("Requeueing COD event after a concurrent insert eventId={}", event.eventId());
+            retryDelay.pause();
+            channel.basicNack(tag, false, true);
         } catch (RuntimeException transientFailure) {
-            LOG.warn("Requeueing COD event after processing failure eventId={} type={}",
-                event.eventId(), transientFailure.getClass().getSimpleName());
+            LOG.warn("Requeueing COD event after processing failure eventId={} type={} delayMs={}",
+                event.eventId(), transientFailure.getClass().getSimpleName(), retryDelay.delayMillis());
+            retryDelay.pause();
             channel.basicNack(tag, false, true);
         }
     }

@@ -81,6 +81,9 @@ payment:
     notify-url: ${PAYMENT_PAYHERE_NOTIFY_URL:}
     return-url: ${PAYMENT_PAYHERE_RETURN_URL:http://localhost:4200/payments/return}
     cancel-url: ${PAYMENT_PAYHERE_CANCEL_URL:http://localhost:4200/payments/cancel}
+  consumers:
+    # Pause before requeueing a COD or cancellation message after a temporary failure (no hot retry loop).
+    transient-retry-delay-ms: ${PAYMENT_CONSUMER_RETRY_DELAY_MS:5000}
   workers:
     enabled: ${PAYMENT_WORKERS_ENABLED:true}
   cod:

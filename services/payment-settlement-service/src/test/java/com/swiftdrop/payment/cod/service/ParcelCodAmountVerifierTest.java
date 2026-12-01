@@ -102,6 +102,17 @@ class ParcelCodAmountVerifierTest {
     }
 
     @Test
+    void merchantCashForACancelledBookingIsRejected() {
+        body = body.replace("}", ",\"status\":\"CANCELLED\"}");
+        InvalidCodEvent rejected = assertThrows(InvalidCodEvent.class,
+            () -> verifier("k").verify(data(new BigDecimal("2500.00"))));
+        assertEquals("The booking was cancelled.", rejected.getMessage());
+
+        body = body.replace("CANCELLED", "DELIVERED");
+        assertDoesNotThrow(() -> verifier("k").verify(data(new BigDecimal("2500.00"))));
+    }
+
+    @Test
     void aBookingWithNoCodAmountIsRejected() {
         body = body.replace("\"codAmount\":2500.00", "\"codAmount\":null");
         assertThrows(InvalidCodEvent.class, () -> verifier("k").verify(data(new BigDecimal("2500.00"))));

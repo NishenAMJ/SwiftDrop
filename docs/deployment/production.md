@@ -231,13 +231,19 @@ and cash records before resuming service.
 
 ## Remaining release gates
 
+Application-level status (AI chat limits, tracking links, COD-only text, COD and cancellation
+events) and the manual runtime checklist are in
+[production-readiness.md](production-readiness.md). Passing CI is not production readiness.
+
 - Run a real container startup and Caddy configuration/TLS check when Docker is available.
 - Rehearse the backup/restore sequence on disposable data; static validation cannot prove recovery.
 - Verify login/refresh/logout, upload/download, webhook security, and the complete COD flow
   through the HTTPS entry point. Confirm forwarded headers cannot be spoofed.
-- Identity outbox publishing remains a separate application gap. Deployment files do not implement it.
-- COD and cancellation consumers remain explicitly off in the template until integration is
-  verified. Set `PAYMENT_COD_CONSUMER_ENABLED=true` when the COD flow is ready; parcel
+- Identity outbox publishing is implemented and passes CI; delivery after a broker restart still
+  needs a runtime check.
+- COD and cancellation consumers default to off in `compose.yaml` until integration is
+  verified. Note: `.env.production.example` currently lists `PAYMENT_COD_CONSUMER_ENABLED=true`;
+  keep it only if the staging checklist in production-readiness.md has passed. Set `PAYMENT_COD_CONSUMER_ENABLED=true` when the COD flow is ready; parcel
   verification and the shared key are already configured. Disabled consumers with queued
   messages are deliberately reported by the monitoring check.
 - No real payment gateway or SMS provider is added. Parcel SMS statuses are empty in production.

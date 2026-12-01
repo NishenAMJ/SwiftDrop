@@ -5,11 +5,15 @@ import {
   Component,
   ElementRef,
   ViewChild,
+  computed,
   inject,
   signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AiChatbotService } from './ai-chatbot.service';
+import { AI_CHAT_MAX_MESSAGE_LENGTH, AiChatbotService } from './ai-chatbot.service';
+
+/** Show the remaining-characters hint once the draft is this close to the limit. */
+const COUNTER_THRESHOLD = 100;
 
 interface ChatMessage {
   id: number;
@@ -40,6 +44,10 @@ export class AiChatbotServiceComponent implements AfterViewChecked {
   readonly errorMessage = signal<string | null>(null);
   readonly lastFailedMessage = signal<string | null>(null);
   readonly currentTime = new Date();
+
+  readonly maxLength = AI_CHAT_MAX_MESSAGE_LENGTH;
+  readonly remainingCharacters = computed(() => this.maxLength - this.draft().length);
+  readonly showCounter = computed(() => this.remainingCharacters() <= COUNTER_THRESHOLD);
 
   readonly quickActions = [
     'Track My Parcel',
@@ -73,8 +81,15 @@ export class AiChatbotServiceComponent implements AfterViewChecked {
 
   sendMessage(message = this.draft()): void {
     const trimmedMessage = message.trim();
-    if (!trimmedMessage || this.isTyping()) {
+    if (this.isTyping()) {
+      return;
+    }
+    if (!trimmedMessage) {
       this.validationMessage.set('Please enter a message before sending.');
+      return;
+    }
+    if (trimmedMessage.length > this.maxLength) {
+      this.validationMessage.set(`Please keep your message to ${this.maxLength} characters or fewer.`);
       return;
     }
 

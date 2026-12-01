@@ -159,6 +159,7 @@ services:
       PAYMENT_CANCELLATION_CONSUMER_ENABLED: ${PAYMENT_CANCELLATION_CONSUMER_ENABLED:-false}
       PAYMENT_COD_CONSUMER_ENABLED: ${PAYMENT_COD_CONSUMER_ENABLED:-false}
       PAYMENT_COD_VERIFICATION_MODE: ${PAYMENT_COD_VERIFICATION_MODE:-pending}
+      PAYMENT_CONSUMER_RETRY_DELAY_MS: ${PAYMENT_CONSUMER_RETRY_DELAY_MS:-5000}
       PAYMENT_PARCEL_INTERNAL_KEY: ${PARCEL_INTERNAL_API_KEY:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -218,6 +219,11 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      AI_CHAT_MAX_MESSAGE_LENGTH: ${AI_CHAT_MAX_MESSAGE_LENGTH:-1000}
+      AI_CHAT_RATE_LIMIT_REQUESTS: ${AI_CHAT_RATE_LIMIT_REQUESTS:-10}
+      AI_CHAT_RATE_LIMIT_WINDOW: ${AI_CHAT_RATE_LIMIT_WINDOW:-1m}
+      AI_CHAT_MAX_CONCURRENT_PER_USER: ${AI_CHAT_MAX_CONCURRENT_PER_USER:-1}
+      AI_CHAT_MAX_CONCURRENT_TOTAL: ${AI_CHAT_MAX_CONCURRENT_TOTAL:-8}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
@@ -249,7 +255,7 @@ services:
       MAIL_PORT: "1025"
       IDENTITY_JWKS_URI: http://identity-merchant-service:8081/.well-known/jwks.json
       NOTIFICATION_FROM_EMAIL: ${NOTIFICATION_FROM_EMAIL:-noreply@swiftdrop.dev}
-      TRACKING_BASE_URL: ${TRACKING_BASE_URL:-http://localhost:4200/track}
+      TRACKING_BASE_URL: ${TRACKING_BASE_URL:-http://localhost:4200/tracking}
       # Not ":?" on purpose: a missing key must not stop teammates' "docker compose up".
       # The service itself refuses to start with a clear message when it is missing.
       WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:-}

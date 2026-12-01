@@ -335,7 +335,7 @@ class PaymentIntegrationTest {
         assertEquals(1,db.queryForObject("SELECT count(*) FROM payment_settlement.payment_transactions",Integer.class));
     }
     @Test void malformedCancellationIsRejectedBeforePersistence() {
-        var listener=new CancellationListener(cancellations);
+        var listener=new CancellationListener(cancellations,new com.swiftdrop.payment.config.TransientRetryDelay(0));
         assertThrows(org.springframework.amqp.AmqpRejectAndDontRequeueException.class,()->listener.receive(
             new org.springframework.amqp.core.Message("{}".getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         assertEquals(0,db.queryForObject("SELECT count(*) FROM payment_settlement.cancellation_inbox",Integer.class));
@@ -349,8 +349,8 @@ class PaymentIntegrationTest {
             cancellation(event,booking,payment,"900.00").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         var message=rabbit.receive("payment-settlement-service.cancellations",5000);
         assertNotNull(message);
-        new CancellationListener(cancellations).receive(message);
-        new CancellationListener(cancellations).receive(message);
+        new CancellationListener(cancellations,new com.swiftdrop.payment.config.TransientRetryDelay(0)).receive(message);
+        new CancellationListener(cancellations,new com.swiftdrop.payment.config.TransientRetryDelay(0)).receive(message);
         assertEquals(1,cancellations.list(0,20,admin).totalElements());
     }
 

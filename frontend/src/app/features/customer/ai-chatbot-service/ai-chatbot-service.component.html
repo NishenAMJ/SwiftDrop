@@ -98,18 +98,22 @@
           (ngModelChange)="onDraftChange($event)"
           name="message"
           placeholder="Ask me anything about SwiftDrop..."
+          [attr.maxlength]="maxLength"
           [attr.aria-invalid]="validationMessage() ? 'true' : null"
-          aria-describedby="chatbot-message-help"
+          [attr.aria-describedby]="validationMessage() ? 'chatbot-message-help chatbot-message-error' : 'chatbot-message-help'"
         />
         <button type="submit" class="chatbot__send" [disabled]="isTyping()" aria-label="Send message">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 20 18-8L3 4v6l12 2-12 2v6Z" /></svg>
         </button>
         <span id="chatbot-message-help" class="sr-only">
-          Press Enter to send your message.
+          Press Enter to send your message. Up to {{ maxLength }} characters.
         </span>
       </form>
+      @if (showCounter()) {
+        <p class="chatbot__count">{{ remainingCharacters() }} characters left</p>
+      }
       @if (validationMessage()) {
-        <p class="chatbot__validation" role="status">{{ validationMessage() }}</p>
+        <p id="chatbot-message-error" class="chatbot__validation" role="status">{{ validationMessage() }}</p>
       }
     </div>
   }

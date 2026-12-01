@@ -6,7 +6,34 @@ import org.junit.jupiter.api.Test;
 
 class EmailTemplatesTest {
 
-    private static final String BASE_URL = "http://localhost:4200/track";
+    /** Must match the Angular route in frontend/src/app/features/tracking/tracking.routes.ts. */
+    private static final String BASE_URL = "http://localhost:4200/tracking";
+
+    @Test
+    void trackingLinkPointsAtTheAngularTrackingRoute() {
+        EmailContent created = EmailTemplates.parcelStatus("CREATED", "SWD-2026-000123", BASE_URL, null);
+
+        assertThat(created.body()).contains("http://localhost:4200/tracking/SWD-2026-000123");
+        assertThat(created.body()).doesNotContain("/track/");
+    }
+
+    @Test
+    void trackingLinkToleratesTrailingSlashesOnTheBase() {
+        assertThat(EmailTemplates.trackingUrl("https://swiftdrop.example/tracking//", "SWD-2026-000123"))
+                .isEqualTo("https://swiftdrop.example/tracking/SWD-2026-000123");
+    }
+
+    @Test
+    void trackingNumberIsEncodedAsASinglePathSegment() {
+        assertThat(EmailTemplates.trackingUrl("https://swiftdrop.example/tracking", "SWD/2026 1?x"))
+                .isEqualTo("https://swiftdrop.example/tracking/SWD%2F2026%201%3Fx");
+    }
+
+    @Test
+    void defaultBaseUrlMatchesTheAngularRoute() {
+        assertThat(new com.swiftdrop.communication.config.NotificationProperties().getTrackingBaseUrl())
+                .isEqualTo(BASE_URL);
+    }
 
     @Test
     void welcomeTemplateContainsName() {

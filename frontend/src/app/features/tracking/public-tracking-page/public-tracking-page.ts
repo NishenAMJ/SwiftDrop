@@ -7,8 +7,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
@@ -50,6 +51,19 @@ export class PublicTrackingPage implements OnDestroy {
   );
   protected readonly message = signal('');
   protected readonly liveState = signal<LiveState>('unavailable');
+
+  constructor() {
+    // /tracking/:trackingNumber (the link in notification emails) loads that parcel directly.
+    inject(ActivatedRoute)
+      .paramMap.pipe(takeUntilDestroyed())
+      .subscribe((params) => {
+        const trackingNumber = params.get('trackingNumber');
+        if (trackingNumber) {
+          this.searchForm.controls.trackingNumber.setValue(trackingNumber);
+          this.search();
+        }
+      });
+  }
 
   protected search(): void {
     const control = this.searchForm.controls.trackingNumber;
