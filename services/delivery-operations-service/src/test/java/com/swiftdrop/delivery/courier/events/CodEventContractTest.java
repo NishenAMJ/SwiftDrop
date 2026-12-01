@@ -55,12 +55,6 @@ class CodEventContractTest {
         assertThat(envelope.path("data").path("currency").asString()).isEqualTo("LKR");
     }
 
-    @Test
-    void codEventsAreTheOnesThePublisherRefusesToDrop() {
-        assertThat(OutboxPublisher.MUST_BE_ROUTED)
-                .containsExactlyInAnyOrder("delivery.cod-collected", "customer-cod.collected");
-    }
-
     private OutboxEvent record(UUID merchantId) {
         Courier courier = mock(Courier.class);
         when(courier.getId()).thenReturn(UUID.randomUUID());

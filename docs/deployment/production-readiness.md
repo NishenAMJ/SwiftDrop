@@ -91,7 +91,7 @@ Gaps fixed in this change:
 
 | Gap | Fix |
 |---|---|
-| Delivery's outbox marked a COD event as published even when no queue was bound, so it was dropped | Delivery publishes with mandatory routing (`publisher-returns: true`). A returned `delivery.cod-collected` / `customer-cod.collected` is retried with backoff. Other returned events are logged as before. |
+| Delivery's outbox marked events as published even when no queue was bound, so they were dropped | Delivery publishes with mandatory routing (`publisher-returns: true`). Every returned event, including COD and delivery status events, stays unpublished and is retried with backoff until a queue is bound. The extension to all event types still awaits test execution. |
 | Payment's merchant COD check accepted cash for a **cancelled** booking (the customer check already refused it) | `ParcelCodAmountVerifier.verify` rejects `status=CANCELLED`. |
 | Two deliveries of the same COD event at once could hit a unique-key error, and the loser was dead-lettered | That case is now requeued. The retry takes the replay path, which acks an identical copy and dead-letters a conflicting one. |
 | A temporary failure (database or Parcel down, or verification mode `pending`) requeued immediately in a tight loop | Payment's COD, customer-COD and cancellation listeners pause `PAYMENT_CONSUMER_RETRY_DELAY_MS` (default 5000) before requeueing. Messages are never dead-lettered for a temporary failure. |
