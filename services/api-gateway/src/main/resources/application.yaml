@@ -58,3 +58,11 @@ swiftdrop:
       api-key: ${GEMINI_API_KEY:}
       model: ${GEMINI_MODEL:gemini-2.5-flash}
       base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+    # AI chat abuse limits (POST /api/v1/ai/chat, signed-in users only). Limits are keyed on the
+    # access token subject and held in memory per gateway instance; see README.
+    chat:
+      max-message-length: ${AI_CHAT_MAX_MESSAGE_LENGTH:1000}
+      requests-per-window: ${AI_CHAT_RATE_LIMIT_REQUESTS:10}
+      window: ${AI_CHAT_RATE_LIMIT_WINDOW:1m}
+      max-concurrent-per-user: ${AI_CHAT_MAX_CONCURRENT_PER_USER:1}
+      max-concurrent-total: ${AI_CHAT_MAX_CONCURRENT_TOTAL:8}

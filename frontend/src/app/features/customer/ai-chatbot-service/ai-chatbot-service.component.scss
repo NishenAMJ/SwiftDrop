@@ -327,6 +327,15 @@
 .chatbot__send:disabled { background: var(--sd-disabled-bg); color: var(--sd-disabled-text); cursor: not-allowed; }
 .chatbot__send svg { width: 1.125rem; height: 1.125rem; fill: currentColor; }
 
+.chatbot__count {
+  margin: -0.75rem 0 0;
+  padding: 0 var(--sd-space-4) var(--sd-space-2);
+  color: var(--sd-text-muted);
+  font-size: 0.75rem;
+  text-align: right;
+  background: var(--sd-surface);
+}
+
 .chatbot__validation {
   margin: -0.75rem 0 0;
   padding: 0 var(--sd-space-4) var(--sd-space-3);

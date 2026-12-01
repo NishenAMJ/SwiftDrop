@@ -218,6 +218,11 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       GEMINI_BASE_URL: ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta}
+      AI_CHAT_MAX_MESSAGE_LENGTH: ${AI_CHAT_MAX_MESSAGE_LENGTH:-1000}
+      AI_CHAT_RATE_LIMIT_REQUESTS: ${AI_CHAT_RATE_LIMIT_REQUESTS:-10}
+      AI_CHAT_RATE_LIMIT_WINDOW: ${AI_CHAT_RATE_LIMIT_WINDOW:-1m}
+      AI_CHAT_MAX_CONCURRENT_PER_USER: ${AI_CHAT_MAX_CONCURRENT_PER_USER:-1}
+      AI_CHAT_MAX_CONCURRENT_TOTAL: ${AI_CHAT_MAX_CONCURRENT_TOTAL:-8}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:

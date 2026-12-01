@@ -2,14 +2,19 @@ package com.swiftdrop.gateway.ai;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.SignalType;
 import reactor.core.scheduler.Schedulers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,40 +38,94 @@ public class AiChatController {
             private account data, tracking status, or booking details that were not provided.
             """;
 
+    static final String MESSAGE_REQUIRED = "MESSAGE_REQUIRED";
+    static final String MESSAGE_TOO_LONG = "MESSAGE_TOO_LONG";
+    static final String AUTHENTICATION_REQUIRED = "AUTHENTICATION_REQUIRED";
+    static final String RATE_LIMITED = "RATE_LIMITED";
+    static final String REQUEST_IN_PROGRESS = "REQUEST_IN_PROGRESS";
+    static final String ASSISTANT_BUSY = "ASSISTANT_BUSY";
+    static final String NOT_CONFIGURED = "NOT_CONFIGURED";
+    static final String AI_UNAVAILABLE = "AI_UNAVAILABLE";
+
+    /** Retry hint sent when this instance is at its total concurrency limit. */
+    private static final long SERVICE_BUSY_RETRY_SECONDS = 5;
+
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
     private final String apiKey;
     private final String model;
     private final String baseUrl;
+    private final int maxMessageLength;
+    private final AiChatGuard guard;
 
     public AiChatController(
             ObjectMapper objectMapper,
             @Value("${swiftdrop.ai.gemini.api-key:}") String apiKey,
             @Value("${swiftdrop.ai.gemini.model:gemini-2.5-flash}") String model,
-            @Value("${swiftdrop.ai.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl) {
+            @Value("${swiftdrop.ai.gemini.base-url:https://generativelanguage.googleapis.com/v1beta}") String baseUrl,
+            AiChatProperties properties,
+            AiChatGuard guard) {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey.trim();
         this.model = model.trim();
         this.baseUrl = baseUrl.trim().replaceAll("/+$", "");
+        this.maxMessageLength = properties.maxMessageLength();
+        this.guard = guard;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
     }
 
+    /**
+     * Answers one chat message for the signed-in user.
+     *
+     * <p>The message is read from the JSON body, not the URL, so it does not end up in access
+     * logs. Limits are keyed on the subject of the validated access token; identity headers sent
+     * by the client (for example {@code X-User-Id}) are never consulted.
+     */
     @PostMapping("/chat")
     public Mono<ResponseEntity<ChatResponse>> chat(
-            @RequestParam(name = "message", required = false) String message) {
-        if (message == null || message.isBlank()) {
-            return Mono.just(ResponseEntity.badRequest()
-                    .body(new ChatResponse("Please enter a message.")));
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestBody(required = false) ChatRequest request) {
+        String message = request == null || request.message() == null ? "" : request.message().strip();
+        if (message.isEmpty()) {
+            return Mono.just(failure(HttpStatus.BAD_REQUEST, MESSAGE_REQUIRED, "Please enter a message."));
+        }
+        if (message.length() > maxMessageLength) {
+            return Mono.just(failure(HttpStatus.BAD_REQUEST, MESSAGE_TOO_LONG,
+                    "Your message is too long. Please keep it to " + maxMessageLength + " characters or fewer."));
+        }
+        String userKey = jwt == null ? null : jwt.getSubject();
+        if (userKey == null || userKey.isBlank()) {
+            return Mono.just(failure(HttpStatus.UNAUTHORIZED, AUTHENTICATION_REQUIRED,
+                    "Please sign in to use the AI assistant."));
         }
         if (apiKey.isBlank()) {
-            return Mono.just(ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .body(new ChatResponse("The AI assistant is not configured. Please contact support.")));
+            return Mono.just(failure(HttpStatus.SERVICE_UNAVAILABLE, NOT_CONFIGURED,
+                    "The AI assistant is not configured. Please contact support."));
         }
 
-        return Mono.fromCallable(() -> callGemini(message))
+        AiChatGuard.Decision decision = guard.tryAcquire(userKey);
+        if (!decision.isAllowed()) {
+            return Mono.just(rejected(decision));
+        }
+        AiChatGuard.Permit permit = decision.permit();
+
+        return Mono.fromCallable(() -> {
+                    permit.markStarted();
+                    try {
+                        return callGemini(message);
+                    } finally {
+                        permit.release();
+                    }
+                })
                 .subscribeOn(Schedulers.boundedElastic())
+                // Cancelled before the call started: the callable will never run to release the permit.
+                .doFinally(signal -> {
+                    if (signal == SignalType.CANCEL && !permit.isStarted()) {
+                        permit.release();
+                    }
+                })
                 .map(answer -> ResponseEntity.ok(new ChatResponse(answer)))
                 .onErrorResume(error -> {
                     if (error instanceof GeminiException geminiError) {
@@ -77,18 +136,38 @@ public class AiChatController {
                                 || geminiError.statusCode() == 503) {
                             return Mono.just(ResponseEntity.ok(new ChatResponse(fallbackAnswer(message))));
                         }
-                        return Mono.just(ResponseEntity.status(geminiStatus(geminiError.statusCode()))
-                                .body(new ChatResponse(geminiMessage(geminiError.statusCode()))));
+                        return Mono.just(failure(geminiStatus(geminiError.statusCode()), AI_UNAVAILABLE,
+                                geminiMessage(geminiError.statusCode())));
                     }
                     LOGGER.warn("Gemini request failed: {}", error.getMessage());
                     return Mono.just(ResponseEntity.ok(new ChatResponse(fallbackAnswer(message))));
                 });
     }
 
+    private ResponseEntity<ChatResponse> rejected(AiChatGuard.Decision decision) {
+        return switch (decision.outcome()) {
+            case RATE_LIMITED -> ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(decision.retryAfterSeconds()))
+                    .body(new ChatResponse("You have sent too many messages. Please wait "
+                            + decision.retryAfterSeconds() + " seconds and try again.", RATE_LIMITED));
+            case USER_BUSY -> failure(HttpStatus.TOO_MANY_REQUESTS, REQUEST_IN_PROGRESS,
+                    "Please wait for the current answer before sending another message.");
+            case SERVICE_BUSY -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .header(HttpHeaders.RETRY_AFTER, Long.toString(SERVICE_BUSY_RETRY_SECONDS))
+                    .body(new ChatResponse(
+                            "The AI assistant is handling many requests right now. Please try again in a moment.",
+                            ASSISTANT_BUSY));
+            case ALLOWED -> throw new IllegalStateException("An allowed decision is not a rejection");
+        };
+    }
+
+    private static ResponseEntity<ChatResponse> failure(HttpStatus status, String code, String message) {
+        return ResponseEntity.status(status).body(new ChatResponse(message, code));
+    }
+
     private HttpStatus geminiStatus(int statusCode) {
-        if (statusCode == 401 || statusCode == 403) {
-            return HttpStatus.UNAUTHORIZED;
-        }
+        // A rejected Gemini key is a server configuration fault. Never answer 401 for it: the
+        // frontend would treat that as the user's own session having expired.
         if (statusCode == 429) {
             return HttpStatus.TOO_MANY_REQUESTS;
         }
@@ -218,5 +297,13 @@ public class AiChatController {
         }
     }
 
-    public record ChatResponse(String answer) {}
+    public record ChatRequest(String message) {}
+
+    /** {@code code} is set on error responses so clients need not parse the message text. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record ChatResponse(String answer, String code) {
+        public ChatResponse(String answer) {
+            this(answer, null);
+        }
+    }
 }
