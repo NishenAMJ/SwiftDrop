@@ -8,6 +8,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.swiftdrop.identity.common.ApiException;
 import com.swiftdrop.identity.config.IdentityProperties;
+import com.swiftdrop.identity.user.RoleName;
 
 /**
  * Opaque refresh tokens with rotation and reuse detection.
@@ -49,7 +51,22 @@ public class RefreshTokenService {
     /** Starts a new login (new family). Returns the raw token for the cookie. */
     @Transactional
     public String create(UUID userId, String authMethod) {
-        return issue(userId, UUID.randomUUID(), authMethod, clock.instant()).raw();
+        return issue(userId, UUID.randomUUID(), authMethod, null, clock.instant()).raw();
+    }
+
+    /**
+     * The user a refresh token belongs to, without using it up. Empty for missing, unknown,
+     * expired or revoked tokens; {@link #rotate} then handles those (including reuse detection).
+     */
+    @Transactional(readOnly = true)
+    public Optional<UUID> ownerOf(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            return Optional.empty();
+        }
+        Instant now = clock.instant();
+        return repository.findByTokenHash(hash(rawToken))
+            .filter(token -> !token.isRevoked() && !token.isExpired(now))
+            .map(RefreshToken::getUserId);
     }
 
     /**
@@ -60,6 +77,15 @@ public class RefreshTokenService {
      */
     @Transactional(noRollbackFor = ApiException.class)
     public Rotation rotate(String rawToken) {
+        return rotate(rawToken, null);
+    }
+
+    /**
+     * Like {@link #rotate(String)}, but the new token acts as {@code switchTo} (the caller has
+     * checked that the user holds it). {@code null} keeps the current role.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public Rotation rotate(String rawToken, RoleName switchTo) {
         if (rawToken == null || rawToken.isBlank()) {
             throw invalid();
         }
@@ -78,10 +104,11 @@ public class RefreshTokenService {
             throw invalid();
         }
 
-        Issued next = issue(current.getUserId(), current.getFamilyId(), current.getAuthMethod(), now);
+        RoleName activeRole = switchTo != null ? switchTo : current.getActiveRole();
+        Issued next = issue(current.getUserId(), current.getFamilyId(), current.getAuthMethod(), activeRole, now);
         current.replaceWith(next.token(), now);
         repository.save(current);
-        return new Rotation(next.raw(), current.getUserId(), current.getAuthMethod());
+        return new Rotation(next.raw(), current.getUserId(), current.getAuthMethod(), activeRole);
     }
 
     /** Logout. Unknown or already revoked tokens are ignored. */
@@ -102,11 +129,12 @@ public class RefreshTokenService {
         repository.revokeAllForUser(userId, clock.instant());
     }
 
-    private Issued issue(UUID userId, UUID familyId, String authMethod, Instant now) {
+    private Issued issue(UUID userId, UUID familyId, String authMethod, RoleName activeRole, Instant now) {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         String raw = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        RefreshToken token = new RefreshToken(userId, familyId, hash(raw), authMethod, now, now.plus(settings.ttl()));
+        RefreshToken token = new RefreshToken(userId, familyId, hash(raw), authMethod, activeRole, now,
+                now.plus(settings.ttl()));
         repository.save(token);
         return new Issued(raw, token);
     }
@@ -121,7 +149,7 @@ public class RefreshTokenService {
         }
     }
 
-    private static ApiException invalid() {
+    static ApiException invalid() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "REFRESH_TOKEN_INVALID",
                 "Your session has expired. Please log in again.");
     }
@@ -129,7 +157,7 @@ public class RefreshTokenService {
     private record Issued(String raw, RefreshToken token) {
     }
 
-    /** The new raw token plus who it belongs to. */
-    public record Rotation(String rawToken, UUID userId, String authMethod) {
+    /** The new raw token plus who it belongs to and the role it acts as (null: not chosen). */
+    public record Rotation(String rawToken, UUID userId, String authMethod, RoleName activeRole) {
     }
 }

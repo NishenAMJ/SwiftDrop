@@ -18,7 +18,7 @@ Example payload:
   "iss": "swiftdrop-identity",
   "aud": "swiftdrop-api",
   "sub": "8f3c2a10-4b7d-4e9a-a1c2-5d6e7f809a1b",
-  "roles": ["CUSTOMER", "MERCHANT"],
+  "roles": ["MERCHANT"],
   "merchant_id": "c71a4e2b-9d3f-4b8a-b6e1-2f5c8d0a7e64",
   "auth": "password",
   "iat": 1761980000,
@@ -32,8 +32,8 @@ Example payload:
 | `iss` | Always `swiftdrop-identity`. Services reject any other issuer. |
 | `aud` | Always `swiftdrop-api`. |
 | `sub` | User ID (UUID). For couriers this is also the courier ID. |
-| `roles` | Roles that are **active right now**: `CUSTOMER`, `MERCHANT`, `COURIER`, `DISPATCHER`. A merchant or courier whose application is pending, rejected or suspended does **not** get that role. |
-| `merchant_id` | Present only when `roles` contains `MERCHANT`. |
+| `roles` | The **one role this session acts as** (role-limited tokens): `CUSTOMER`, `MERCHANT`, `COURIER` or `DISPATCHER`. Still a list, so services keep reading it as before. A person holding several roles chooses one after logging in and can switch (`POST /api/v1/auth/switch-role`); a merchant session cannot call courier or customer APIs. A merchant or courier whose application is pending, rejected or suspended does **not** get that role. |
+| `merchant_id` | Present only when the session acts as `MERCHANT`. |
 | `auth` | How the token was obtained: `password`, `google` or `api_key`. Services can refuse sensitive actions for `api_key` tokens. |
 | `exp` | 15 minutes after `iat`. |
 | `jti` | Unique token ID, for logs. |
@@ -44,6 +44,7 @@ Header: `alg: RS256` and `kid` (the key ID, used during key rotation).
 - No personal data in tokens: no email, phone, name or address. Tokens end up in logs and browser tools.
 - A role change (approval, suspension) takes effect at the user's next refresh, at most 15 minutes later. That delay is accepted; API keys of a suspended merchant stop working immediately because identity checks the merchant on every exchange.
 - Every user starts with `CUSTOMER`. Approval adds `MERCHANT` or `COURIER`. `DISPATCHER` accounts can only be created by another dispatcher (or the startup bootstrap).
+- A login starts as the user's most specialised role (DISPATCHER, MERCHANT, COURIER, CUSTOMER). The chosen role is stored with the refresh token and checked against the user's roles each time a token is issued, so a role lost through suspension falls back on the next refresh.
 - A new dispatcher's tokens carry **no roles** until they replace the initial password, so a password someone else chose can't be used to act as a dispatcher.
 - With a single audience, `aud` is sent as a string (`"aud": "swiftdrop-api"`), which the JWT standard allows. Spring accepts both the string and the array form.
 
@@ -90,6 +91,16 @@ On failure, step 3 redirects to `{FRONTEND_BASE_URL}/auth/callback?error=<reason
 - An account is linked to at most one Google account. A different Google account with the same email is refused (`account_mismatch`).
 - Linking keeps the existing name and password; the user can then log in either way. A Google-only user can set a password later (`POST /api/v1/users/me/password` without `currentPassword`).
 - The redirect-and-callback step uses a short-lived session on identity, ended when login finishes. With several identity instances this needs sticky sessions (or a cookie-based store later).
+
+### Account type and approval
+Every account holds `CUSTOMER`. Choosing Courier or Merchant at signup only decides where the frontend goes next; it never grants a role.
+
+- Password signup: the person picks Customer, Courier or Merchant on the form. The account is created as `CUSTOMER`; couriers and merchants then fill in the existing application (`POST /api/v1/couriers` or `/merchants`), which starts as `PENDING`.
+- Google signup: a new Google user has `accountTypeChosen: false`, so the frontend shows `/onboarding/account-type`. Choosing Customer calls `POST /api/v1/users/me/account-type` (only `CUSTOMER` is accepted); choosing Courier or Merchant opens the application, and submitting it records the choice. Existing accounts (including ones linked to Google later) are never asked.
+- The `COURIER` and `MERCHANT` roles are added only when a dispatcher approves, and removed on suspension. Every service checks these roles, so a pending, rejected or suspended applicant cannot use courier or merchant APIs.
+- The user object (`/users/me`, login and refresh responses) carries `merchantApplicationStatus` and `courierApplicationStatus`. The frontend sends applicants who are not approved to their application page, which shows the status, the rejection reason and the resubmit form.
+- Role changes reach the access token on the next refresh. An access token issued before a suspension stays valid until it expires (15 minutes at most).
+- `DISPATCHER` is the administrator role. It can never be chosen or applied for: it is seeded at startup or created by another dispatcher.
 
 ### Refresh and logout (Angular)
 - Keep the access token **in memory only** (a service/signal), never in `localStorage`.

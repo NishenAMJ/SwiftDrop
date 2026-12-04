@@ -1,0 +1,29 @@
+<section class="sd-card auth-card" aria-labelledby="account-type-title">
+  <h1 id="account-type-title" class="auth-card__title">How will you use SwiftDrop?</h1>
+  <p class="auth-card__intro">
+    You're signed in with Google. Choose an account type to continue. Courier and merchant accounts
+    are reviewed by a dispatcher before their tools are unlocked.
+  </p>
+
+  @if (serverError(); as message) {
+    <div #errorAlert class="sd-alert sd-alert--error" role="alert" tabindex="-1">{{ message }}</div>
+  }
+
+  <form class="auth-card__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <app-account-type-choice [control]="accountType" idPrefix="onboarding" />
+
+    <button
+      class="sd-button sd-button--primary sd-button--block"
+      type="submit"
+      [attr.aria-busy]="saving()"
+      [disabled]="saving()"
+    >
+      @if (saving()) {
+        <span class="sd-spinner" aria-hidden="true"></span>
+        Saving…
+      } @else {
+        Continue
+      }
+    </button>
+  </form>
+</section>

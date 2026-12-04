@@ -18,6 +18,8 @@ export class CustomerLayout {
   private readonly profileService = inject(CustomerProfileService);
 
   readonly user = this.auth.user;
+  /** The account also holds another role (merchant or courier) it can act as. */
+  readonly canSwitchRole = computed(() => this.auth.heldRoles().length > 1);
   readonly profile = this.profileService.profile;
   readonly mobileMenuOpen = signal(false);
   readonly loggingOut = signal(false);

@@ -112,17 +112,23 @@ export class AppLayout {
       });
     }
     if (has('CUSTOMER')) {
+      // Roles the account holds, not just the one this session acts as: a merchant acting as a
+      // customer is not invited to become a merchant again (they switch role instead).
+      const holds = (role: Role) => this.auth.heldRoles().includes(role);
       const items: NavItem[] = [{ label: 'Customer portal', path: '/customer' }];
-      // Approved partners find their application under their own group above.
-      if (!has('MERCHANT')) {
+      if (!holds('MERCHANT')) {
         items.push({ label: 'Become a merchant', path: '/merchant/application' });
       }
-      if (!has('COURIER')) {
+      if (!holds('COURIER')) {
         items.push({ label: 'Become a courier', path: '/courier/application' });
       }
       groups.push({ heading: 'Customer', items });
     }
-    groups.push({ heading: 'Account', items: [{ label: 'Your account', path: '/account' }] });
+    const account: NavItem[] = [{ label: 'Your account', path: '/account' }];
+    if (this.auth.heldRoles().length > 1) {
+      account.push({ label: 'Switch role', path: '/choose-role' });
+    }
+    groups.push({ heading: 'Account', items: account });
     return groups;
   });
 

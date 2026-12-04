@@ -157,6 +157,65 @@ class GoogleLoginTests extends ApiTestSupport {
         login(email, "First-password-1").andExpect(status().isOk());
     }
 
+    @Test
+    void newGoogleUserMustChooseAnAccountTypeAndCustomerEndsTheQuestion() throws Exception {
+        Session google = session(refresh(finishGoogleLogin(googleUser("g-" + UUID.randomUUID(), uniqueEmail(), true,
+                "New Person")).getCookie(REFRESH_COOKIE).getValue())
+            .andExpect(jsonPath("$.user.accountTypeChosen").value(false))
+            .andReturn());
+
+        postWithToken("/api/v1/users/me/account-type", google.accessToken(), "{\"accountType\": \"CUSTOMER\"}")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accountTypeChosen").value(true));
+        refresh(google.refreshToken()).andExpect(jsonPath("$.user.accountTypeChosen").value(true));
+    }
+
+    @Test
+    void newGoogleUserWhoAppliesAsCourierHasChosenButIsNotACourierYet() throws Exception {
+        Session google = session(refresh(finishGoogleLogin(googleUser("g-" + UUID.randomUUID(), uniqueEmail(), true,
+                "Rider Person")).getCookie(REFRESH_COOKIE).getValue()).andReturn());
+
+        postWithToken("/api/v1/couriers", google.accessToken(), "{\"nationalIdNumber\": \"199012345678\", \"vehicleType\": \"BICYCLE\"}")
+            .andExpect(status().isCreated());
+
+        Session after = session(refresh(google.refreshToken())
+            .andExpect(jsonPath("$.user.accountTypeChosen").value(true))
+            .andExpect(jsonPath("$.user.courierApplicationStatus").value("PENDING"))
+            .andReturn());
+        assertThat((List<String>) claims(after.accessToken()).read("$.roles")).containsExactly("CUSTOMER");
+    }
+
+    @Test
+    void newGoogleUserWhoAppliesAsMerchantHasChosenButIsNotAMerchantYet() throws Exception {
+        Session google = session(refresh(finishGoogleLogin(googleUser("g-" + UUID.randomUUID(), uniqueEmail(), true,
+                "Shop Owner")).getCookie(REFRESH_COOKIE).getValue()).andReturn());
+
+        postWithToken("/api/v1/merchants", google.accessToken(), """
+                {"businessName": "Silva Books", "businessType": "INDIVIDUAL", "contactPhone": "+94771234567",
+                 "businessAddress": {"line1": "5 Temple Road", "city": "Kandy"}}
+                """)
+            .andExpect(status().isCreated());
+
+        Session after = session(refresh(google.refreshToken())
+            .andExpect(jsonPath("$.user.accountTypeChosen").value(true))
+            .andExpect(jsonPath("$.user.merchantApplicationStatus").value("PENDING"))
+            .andReturn());
+        assertThat((List<String>) claims(after.accessToken()).read("$.roles")).containsExactly("CUSTOMER");
+    }
+
+    @Test
+    void existingAccountKeepsItsChoiceAndRolesWhenLinkedToGoogle() throws Exception {
+        String email = uniqueEmail();
+        register(email, PASSWORD).andExpect(status().isCreated());
+
+        refresh(finishGoogleLogin(googleUser("g-" + UUID.randomUUID(), email, true, "Linked Person"))
+                .getCookie(REFRESH_COOKIE).getValue())
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.user.accountTypeChosen").value(true))
+            .andExpect(jsonPath("$.user.roles.length()").value(1))
+            .andExpect(jsonPath("$.user.roles[0]").value("CUSTOMER"));
+    }
+
     private MockHttpServletResponse finishGoogleLogin(DefaultOidcUser user) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.getSession(true);

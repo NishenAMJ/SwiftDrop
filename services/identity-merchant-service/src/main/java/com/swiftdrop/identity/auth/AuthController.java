@@ -1,5 +1,7 @@
 package com.swiftdrop.identity.auth;
 
+import java.util.UUID;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
@@ -7,6 +9,8 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,7 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.swiftdrop.identity.common.ApiException;
 import com.swiftdrop.identity.ratelimit.RateLimits;
 
-/** Auth tag of the OpenAPI contract (password flows). All routes here are public and rate limited. */
+/**
+ * Auth tag of the OpenAPI contract (password flows). All routes here are rate limited and public,
+ * except switch-role, which also needs an access token.
+ */
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {
@@ -57,6 +64,18 @@ public class AuthController {
     ResponseEntity<TokenResponse> refresh(HttpServletRequest request) {
         rateLimits.beforeRefresh(request.getRemoteAddr());
         return respond(HttpStatus.OK, authService.refresh(cookies.read(request)));
+    }
+
+    /**
+     * Act as another of the user's roles. Needs both the access token (who is asking) and the
+     * refresh cookie (which login to change); see AuthService#switchRole.
+     */
+    @PostMapping("/switch-role")
+    ResponseEntity<TokenResponse> switchRole(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody SwitchRoleRequest body, HttpServletRequest request) {
+        rateLimits.beforeRefresh(request.getRemoteAddr());
+        return respond(HttpStatus.OK, authService.switchRole(UUID.fromString(jwt.getSubject()), cookies.read(request),
+                body.roleName()));
     }
 
     @PostMapping("/logout")

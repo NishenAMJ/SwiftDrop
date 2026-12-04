@@ -40,19 +40,35 @@ public class AccessTokenService {
         this.clock = clock;
     }
 
+    /** Order in which a role is picked when the login hasn't chosen one: most specialised first. */
+    static final List<RoleName> DEFAULT_ROLE_ORDER =
+            List.of(RoleName.DISPATCHER, RoleName.MERCHANT, RoleName.COURIER, RoleName.CUSTOMER);
+
     /**
-     * Token for a person (password or Google login).
+     * Token for a person (password or Google login). It is role-limited: it carries only the role
+     * the login acts as, so a courier session can't call merchant APIs even if the same person is
+     * also a merchant.
      *
      * @param authMethod {@code password} or {@code google}
+     * @param requestedRole the role this login chose, or {@code null}; ignored if the user no longer
+     *     holds it (for example after a suspension), in which case the default applies
      */
-    public IssuedAccessToken issue(User user, String authMethod) {
+    public IssuedAccessToken issue(User user, String authMethod, RoleName requestedRole) {
         // A dispatcher who still has the initial password gets no roles: they can only read their
         // own account and change the password until they do.
-        List<String> roles = user.isMustChangePassword()
-                ? List.of()
-                : user.roleNames().stream().map(Enum::name).toList();
-        UUID merchantId = user.hasRole(RoleName.MERCHANT) && !user.isMustChangePassword() ? user.getMerchantId() : null;
-        return issue(user.getId(), roles, authMethod, merchantId);
+        RoleName activeRole = user.isMustChangePassword() ? null : activeRole(user, requestedRole);
+        List<String> roles = activeRole == null ? List.of() : List.of(activeRole.name());
+        UUID merchantId = activeRole == RoleName.MERCHANT ? user.getMerchantId() : null;
+        IssuedAccessToken token = issue(user.getId(), roles, authMethod, merchantId);
+        return new IssuedAccessToken(token.value(), token.expiresInSeconds(), activeRole);
+    }
+
+    /** The requested role if the user holds it, otherwise their most specialised role. */
+    static RoleName activeRole(User user, RoleName requested) {
+        if (requested != null && user.hasRole(requested)) {
+            return requested;
+        }
+        return DEFAULT_ROLE_ORDER.stream().filter(user::hasRole).findFirst().orElse(null);
     }
 
     /** Token for a merchant system that authenticated with an API key. */
@@ -79,9 +95,10 @@ public class AccessTokenService {
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(keys.keyId()).type("JWT").build();
 
         String token = encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
-        return new IssuedAccessToken(token, ttl.toSeconds());
+        return new IssuedAccessToken(token, ttl.toSeconds(), null);
     }
 
-    public record IssuedAccessToken(String value, long expiresInSeconds) {
+    /** {@code activeRole} is the one role a person token carries (null for API keys and no-role tokens). */
+    public record IssuedAccessToken(String value, long expiresInSeconds, RoleName activeRole) {
     }
 }

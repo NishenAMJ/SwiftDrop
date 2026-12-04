@@ -14,10 +14,11 @@ export const MERCHANT_ROUTES: Routes = [
     redirectTo: 'dashboard',
   },
   {
-    // Customers apply here; approved and suspended merchants follow their status here.
+    // Customers apply here and follow their status; an approved merchant, acting as one, reviews
+    // their account here too (sessions carry only the active role).
     path: 'application',
     title: 'Merchant application | SwiftDrop',
-    canActivate: [roleGuard('CUSTOMER')],
+    canActivate: [roleGuard('CUSTOMER', 'MERCHANT')],
     loadComponent: () =>
       import('./merchant-application-page/merchant-application-page').then(
         (m) => m.MerchantApplicationPage,

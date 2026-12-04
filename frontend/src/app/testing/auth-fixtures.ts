@@ -1,4 +1,4 @@
-import { AuthUser, TokenResponse } from '../core/auth/auth.models';
+import { AuthUser, Role, TokenResponse } from '../core/auth/auth.models';
 
 /** Example data for tests, shaped like identity's responses. */
 export const exampleUser: AuthUser = {
@@ -11,10 +11,15 @@ export const exampleUser: AuthUser = {
   authProviders: ['PASSWORD'],
   mustChangePassword: false,
   createdAt: '2026-11-01T09:30:00Z',
+  accountTypeChosen: true,
 };
 
-export function tokenResponse(user: AuthUser = exampleUser, accessToken = 'access-1'): TokenResponse {
-  return { accessToken, tokenType: 'Bearer', expiresIn: 900, user };
+export function tokenResponse(
+  user: AuthUser = exampleUser,
+  accessToken = 'access-1',
+  activeRole?: Role,
+): TokenResponse {
+  return { accessToken, tokenType: 'Bearer', expiresIn: 900, user, ...(activeRole ? { activeRole } : {}) };
 }
 
 export function problem(code: string, extra: object = {}): object {

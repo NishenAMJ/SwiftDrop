@@ -1,0 +1,73 @@
+// Radio cards: a choice between a few options, each with a short description. Colours, radii and spacing come from the shared tokens.
+:host {
+  display: block;
+}
+
+.radio-cards {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.radio-cards__legend {
+  padding: 0;
+  margin-bottom: var(--sd-space-2);
+}
+
+.radio-cards__options {
+  display: grid;
+  gap: var(--sd-space-2);
+}
+
+.radio-cards__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sd-space-3);
+  min-height: 2.75rem;
+  padding: var(--sd-space-3) var(--sd-space-4);
+  background: var(--sd-surface);
+  border: 1px solid var(--sd-control-border);
+  border-radius: var(--sd-radius-control);
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+// The selected card is marked by its radio dot and a stronger border, not by colour alone.
+.radio-cards__option:has(.radio-cards__radio:checked) {
+  background: var(--sd-brand-soft);
+  border-color: var(--sd-brand);
+  box-shadow: inset 0 0 0 1px var(--sd-brand);
+}
+
+.radio-cards__radio {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0.125rem 0 0;
+  accent-color: var(--sd-brand);
+}
+
+.radio-cards__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-space-1);
+}
+
+.radio-cards__label {
+  font-weight: 600;
+  color: var(--sd-text);
+}
+
+.radio-cards__help {
+  font-size: 0.8125rem;
+  color: var(--sd-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radio-cards__option {
+    transition: none;
+  }
+}

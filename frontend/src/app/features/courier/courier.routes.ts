@@ -31,10 +31,11 @@ export const COURIER_ROUTES: Routes = [
       import('../payments/courier-cash-page/courier-cash-page').then((m) => m.CourierCashPage),
   },
   {
-    // Customers apply here; approved and suspended couriers follow their status here.
+    // Customers apply here and follow their status; an approved courier, acting as one, reviews
+    // their account here too (sessions carry only the active role).
     path: 'application',
     title: 'Courier application | SwiftDrop',
-    canActivate: [roleGuard('CUSTOMER')],
+    canActivate: [roleGuard('CUSTOMER', 'COURIER')],
     loadComponent: () =>
       import('./courier-application-page/courier-application-page').then(
         (m) => m.CourierApplicationPage,

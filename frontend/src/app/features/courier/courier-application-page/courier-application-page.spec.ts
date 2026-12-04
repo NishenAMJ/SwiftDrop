@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
-import { problem } from '../../../testing/auth-fixtures';
+import { exampleUser, problem, tokenResponse } from '../../../testing/auth-fixtures';
 import { CourierApplicationPage } from './courier-application-page';
 
 describe('CourierApplicationPage', () => {
@@ -61,6 +61,10 @@ describe('CourierApplicationPage', () => {
     );
     await fixture.whenStable();
     expect(page.querySelector('.sd-badge')?.textContent).toContain('Pending approval');
+    // The session learns the new status, so going home later leads back here.
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush(tokenResponse({ ...exampleUser, courierApplicationStatus: 'PENDING', accountTypeChosen: true }));
   });
 
   it('requires a licence and registration for a motor vehicle', async () => {

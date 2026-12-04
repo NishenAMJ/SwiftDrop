@@ -136,7 +136,7 @@ public class ApiKeyService {
         keys.save(key);
 
         IssuedAccessToken token = accessTokens.issueForApiKey(owner.getId(), merchant.getId());
-        return new TokenResponse(token.value(), "Bearer", token.expiresInSeconds(), null);
+        return new TokenResponse(token.value(), "Bearer", token.expiresInSeconds(), null, null);
     }
 
     private Merchant merchantOf(UUID ownerUserId) {

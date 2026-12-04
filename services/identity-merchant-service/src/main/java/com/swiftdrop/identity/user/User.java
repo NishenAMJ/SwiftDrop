@@ -22,6 +22,8 @@ import jakarta.persistence.Version;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Formula;
 
+import com.swiftdrop.identity.approval.ApplicationStatus;
+
 @Entity
 @Table(name = "users")
 public class User {
@@ -71,6 +73,18 @@ public class User {
     @Formula("(select m.merchant_id from identity_merchant.merchants m where m.user_id = user_id)")
     private UUID merchantId;
 
+    /** Status of the user's merchant application, if any. Read-only, like {@link #merchantId}. */
+    @Formula("(select m.status from identity_merchant.merchants m where m.user_id = user_id)")
+    private String merchantApplicationStatus;
+
+    /** Status of the user's courier application, if any. Read-only, like {@link #merchantId}. */
+    @Formula("(select c.status from identity_merchant.couriers c where c.user_id = user_id)")
+    private String courierApplicationStatus;
+
+    /** When the user chose an account type; null for a new Google user who hasn't yet (V7). */
+    @Column(name = "account_type_chosen_at")
+    private Instant accountTypeChosenAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -117,6 +131,14 @@ public class User {
             this.phoneNumber = phoneNumber;
         }
         this.updatedAt = now;
+    }
+
+    /** Records the first choice only; choosing again changes nothing. */
+    void chooseAccountType(Instant now) {
+        if (accountTypeChosenAt == null) {
+            accountTypeChosenAt = now;
+            updatedAt = now;
+        }
     }
 
     void addRole(Role role) {
@@ -178,6 +200,18 @@ public class User {
 
     public UUID getMerchantId() {
         return merchantId;
+    }
+
+    public ApplicationStatus getMerchantApplicationStatus() {
+        return merchantApplicationStatus == null ? null : ApplicationStatus.valueOf(merchantApplicationStatus);
+    }
+
+    public ApplicationStatus getCourierApplicationStatus() {
+        return courierApplicationStatus == null ? null : ApplicationStatus.valueOf(courierApplicationStatus);
+    }
+
+    public boolean isAccountTypeChosen() {
+        return accountTypeChosenAt != null;
     }
 
     public Instant getCreatedAt() {

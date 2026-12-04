@@ -6,8 +6,12 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+
+import com.swiftdrop.identity.user.RoleName;
 
 /** One refresh token. Only its SHA-256 hash is stored. See V3__create_refresh_tokens.sql. */
 @Entity
@@ -32,6 +36,11 @@ public class RefreshToken {
     @Column(name = "auth_method", nullable = false, length = 20)
     private String authMethod;
 
+    /** The role this login acts as; null means the user's most specialised role (V8). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "active_role", length = 20)
+    private RoleName activeRole;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -47,12 +56,14 @@ public class RefreshToken {
     protected RefreshToken() {
     }
 
-    RefreshToken(UUID userId, UUID familyId, String tokenHash, String authMethod, Instant now, Instant expiresAt) {
+    RefreshToken(UUID userId, UUID familyId, String tokenHash, String authMethod, RoleName activeRole, Instant now,
+            Instant expiresAt) {
         this.id = UUID.randomUUID();
         this.userId = userId;
         this.familyId = familyId;
         this.tokenHash = tokenHash;
         this.authMethod = authMethod;
+        this.activeRole = activeRole;
         this.createdAt = now;
         this.expiresAt = expiresAt;
     }
@@ -95,5 +106,9 @@ public class RefreshToken {
 
     String getAuthMethod() {
         return authMethod;
+    }
+
+    RoleName getActiveRole() {
+        return activeRole;
     }
 }

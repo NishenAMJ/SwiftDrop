@@ -1,0 +1,34 @@
+<section class="sd-card auth-card" aria-labelledby="choose-role-title">
+  <h1 id="choose-role-title" class="auth-card__title">Choose how to continue</h1>
+  <p class="auth-card__intro">
+    Your account has more than one role. You only see the tools for the role you choose, and you can
+    switch at any time from the menu.
+  </p>
+
+  @if (serverError(); as message) {
+    <div #errorAlert class="sd-alert sd-alert--error" role="alert" tabindex="-1">{{ message }}</div>
+  }
+
+  <form class="auth-card__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <app-radio-card-group
+      [control]="role"
+      idPrefix="choose-role"
+      legend="Continue as"
+      [options]="options()"
+    />
+
+    <button
+      class="sd-button sd-button--primary sd-button--block"
+      type="submit"
+      [attr.aria-busy]="saving()"
+      [disabled]="saving()"
+    >
+      @if (saving()) {
+        <span class="sd-spinner" aria-hidden="true"></span>
+        Switching…
+      } @else {
+        Continue
+      }
+    </button>
+  </form>
+</section>

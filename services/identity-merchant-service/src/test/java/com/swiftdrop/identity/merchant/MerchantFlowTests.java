@@ -72,7 +72,8 @@ class MerchantFlowTests extends ApiTestSupport {
 
         Session approved = session(refresh(pending.refreshToken()).andReturn());
         DocumentContext claims = claims(approved.accessToken());
-        assertThat((List<String>) claims.read("$.roles")).containsExactly("CUSTOMER", "MERCHANT");
+        // Tokens are role-limited: the new merchant acts as a merchant (they hold CUSTOMER too).
+        assertThat((List<String>) claims.read("$.roles")).containsExactly("MERCHANT");
         assertThat((String) claims.read("$.merchant_id")).isEqualTo(merchantId);
 
         // The merchant sees the decision, but not which dispatcher made it.

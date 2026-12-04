@@ -67,6 +67,10 @@
         <a routerLink="/account" routerLinkActive="navbar__link--active" class="navbar__link">
           Account &amp; roles
         </a>
+        @if (canSwitchRole()) {
+          <!-- Role-limited sessions: someone who is also a merchant or courier switches here. -->
+          <a routerLink="/choose-role" class="navbar__link" (click)="closeMobileMenu()">Switch role</a>
+        }
       </nav>
 
       <!-- Desktop Right Actions -->

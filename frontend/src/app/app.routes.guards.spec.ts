@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, CanActivateFn, Route, Router, RouterStateSnapshot, Routes, UrlTree, provideRouter } from '@angular/router';
 
 import { routes } from './app.routes';
-import { Role } from './core/auth/auth.models';
+import { AuthUser, Role } from './core/auth/auth.models';
 import { AuthService } from './core/auth/auth.service';
 import { exampleUser } from './testing/auth-fixtures';
 
@@ -44,8 +44,8 @@ async function guardsFor(segments: string[], table: Routes): Promise<CanActivate
   return null;
 }
 
-async function visit(url: string, roles: Role[] | null): Promise<Outcome> {
-  const user = roles ? { ...exampleUser, roles } : null;
+async function visit(url: string, roles: Role[] | null, extra: Partial<AuthUser> = {}): Promise<Outcome> {
+  const user = roles ? { ...exampleUser, roles, ...extra } : null;
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
@@ -108,6 +108,39 @@ describe('Route table guards', () => {
     ['/courier/deliveries', ['MERCHANT']],
   ] as [string, Role[]][])('keeps other roles out of %s', async (url, roles) => {
     expect(await visit(url, roles)).toBe('forbidden');
+  });
+
+  it.each([
+    ['/courier/deliveries', { courierApplicationStatus: 'PENDING' }],
+    ['/courier/cash-handovers', { courierApplicationStatus: 'REJECTED' }],
+    ['/merchant/dashboard', { merchantApplicationStatus: 'PENDING' }],
+    ['/merchant/api-keys', { merchantApplicationStatus: 'SUSPENDED' }],
+  ] as [string, Partial<AuthUser>][])('keeps an applicant who is not approved out of %s', async (url, extra) => {
+    expect(await visit(url, ['CUSTOMER'], extra)).toBe('forbidden');
+  });
+
+  it('shows the account-type page only to signed-in users who have not chosen', async () => {
+    expect(await visit('/onboarding/account-type', null)).toBe('login');
+    expect(await visit('/onboarding/account-type', ['CUSTOMER'], { accountTypeChosen: false })).toBe('allowed');
+    expect(await visit('/onboarding/account-type', ['CUSTOMER'])).toBe('/customer');
+    expect(await visit('/onboarding/account-type', ['DISPATCHER'])).toBe('/dispatcher');
+  });
+
+  it.each([
+    ['/courier/application', 'COURIER'],
+    ['/merchant/application', 'MERCHANT'],
+  ] as [string, Role][])('lets an approved partner acting as themselves see %s', async (url, role) => {
+    expect(await visit(url, ['CUSTOMER', role], { activeRole: role })).toBe('allowed');
+  });
+
+  it('keeps a courier acting as a customer out of courier tools', async () => {
+    expect(await visit('/courier/deliveries', ['CUSTOMER', 'COURIER'], { activeRole: 'CUSTOMER' })).toBe('forbidden');
+  });
+
+  it('shows the role chooser only to people holding several roles', async () => {
+    expect(await visit('/choose-role', null)).toBe('login');
+    expect(await visit('/choose-role', ['CUSTOMER', 'COURIER'], { activeRole: 'COURIER' })).toBe('allowed');
+    expect(await visit('/choose-role', ['CUSTOMER'])).toBe('/customer');
   });
 
   it('leaves public tracking open to everyone', async () => {

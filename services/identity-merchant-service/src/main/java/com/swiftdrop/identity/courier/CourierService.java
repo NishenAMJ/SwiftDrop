@@ -52,6 +52,7 @@ public class CourierService {
     @Transactional
     public CourierResponse apply(UUID userId, CourierApplicationRequest request) {
         Instant now = clock.instant();
+        userService.recordAccountTypeChosen(userId);
         Courier existing = couriers.findById(userId).orElse(null);
         if (existing != null) {
             if (existing.getStatus() != ApplicationStatus.REJECTED) {

@@ -218,6 +218,18 @@ public class UserService {
         return users.existsByEmail(normalizeEmail(email));
     }
 
+    /**
+     * Records that the user has chosen an account type, so the frontend stops asking (new Google
+     * users). Called when they choose Customer, and when they submit a merchant or courier
+     * application. Grants no role: MERCHANT and COURIER still need a dispatcher's approval.
+     */
+    @Transactional
+    public User recordAccountTypeChosen(UUID userId) {
+        User user = get(userId);
+        user.chooseAccountType(clock.instant());
+        return users.saveAndFlush(user);
+    }
+
     private User newUser(String email, String fullName, String phoneNumber, String password, RoleName roleName) {
         String normalizedEmail = normalizeEmail(email);
         if (users.existsByEmail(normalizedEmail)) {
@@ -226,6 +238,8 @@ public class UserService {
         Instant now = clock.instant();
         User user = new User(normalizedEmail, fullName.trim(), phoneNumber, now);
         user.setPasswordHash(passwordEncoder.encode(password), now);
+        // Password signups pick their account type on the signup form; dispatchers don't pick one.
+        user.chooseAccountType(now);
         user.addRole(roles.findByName(roleName)
             .orElseThrow(() -> new IllegalStateException("Role missing from database: " + roleName)));
         try {

@@ -17,13 +17,23 @@ import { PHONE_E164 } from '../../../shared/models/application';
 import { AuthService, GOOGLE_LOGIN_URL } from '../../../core/auth/auth.service';
 import { errorMessage, readProblem } from '../../../core/auth/problem-messages';
 import { PasswordField } from '../../../shared/components/password-field/password-field';
+import { AccountTypeChoice } from '../../../shared/components/account-type-choice/account-type-choice';
+import { AccountType } from '../../../core/auth/auth.models';
 
 type Field = 'fullName' | 'email' | 'phoneNumber' | 'password';
 
+/**
+ * Where each account type goes once the account exists. Courier and merchant applicants fill in
+ * the existing application form; until a dispatcher approves it they hold only the customer role.
+ */
+const NEXT_PAGE: Partial<Record<AccountType, string>> = {
+  COURIER: '/courier/application',
+  MERCHANT: '/merchant/application',
+};
 
 @Component({
   selector: 'app-register-page',
-  imports: [ReactiveFormsModule, RouterLink, PasswordField],
+  imports: [ReactiveFormsModule, RouterLink, PasswordField, AccountTypeChoice],
   templateUrl: './register-page.html',
   styleUrl: './register-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +50,7 @@ export class RegisterPage {
   private readonly errorAlert = viewChild<ElementRef<HTMLElement>>('errorAlert');
 
   protected readonly form = inject(NonNullableFormBuilder).group({
+    accountType: ['CUSTOMER' as AccountType],
     fullName: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(254)]],
     phoneNumber: ['', Validators.pattern(PHONE_E164)],
@@ -65,6 +76,7 @@ export class RegisterPage {
     }
     this.submitting.set(true);
     const value = this.form.getRawValue();
+    // The account type only picks the next page; it is never sent as a role.
     this.auth
       .register({
         fullName: value.fullName.trim(),
@@ -73,7 +85,7 @@ export class RegisterPage {
         phoneNumber: value.phoneNumber.trim() || undefined,
       })
       .subscribe({
-        next: (user) => void this.router.navigateByUrl(homeFor(user)),
+        next: (user) => void this.router.navigateByUrl(NEXT_PAGE[value.accountType] ?? homeFor(user)),
         error: (error: unknown) => this.handleError(error),
       });
   }

@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { tokenResponse } from '../../../testing/auth-fixtures';
+import { exampleUser, tokenResponse } from '../../../testing/auth-fixtures';
 import { AuthCallbackPage } from './auth-callback-page';
 
 describe('AuthCallbackPage', () => {
@@ -33,6 +33,32 @@ describe('AuthCallbackPage', () => {
 
     http.expectOne('/api/v1/auth/refresh').flush(tokenResponse());
     expect(navigate).toHaveBeenCalledWith('/customer', { replaceUrl: true });
+  });
+
+  it('sends a new Google user to choose an account type', async () => {
+    const fixture = create({});
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await fixture.whenStable();
+    http.expectOne('/api/v1/auth/refresh').flush(tokenResponse({ ...exampleUser, accountTypeChosen: false }));
+    expect(navigate).toHaveBeenCalledWith('/onboarding/account-type', { replaceUrl: true });
+  });
+
+  it('sends an existing Google user with a pending courier application to its status page', async () => {
+    const fixture = create({});
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await fixture.whenStable();
+    http.expectOne('/api/v1/auth/refresh').flush(tokenResponse({ ...exampleUser, courierApplicationStatus: 'PENDING' }));
+    expect(navigate).toHaveBeenCalledWith('/courier/application', { replaceUrl: true });
+  });
+
+  it('asks a Google user holding several roles which one to use', async () => {
+    const fixture = create({});
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await fixture.whenStable();
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush(tokenResponse({ ...exampleUser, roles: ['CUSTOMER', 'COURIER'] }, 'access-1', 'COURIER'));
+    expect(navigate).toHaveBeenCalledWith('/choose-role', { replaceUrl: true });
   });
 
   it('explains errors sent back by identity without calling it', async () => {

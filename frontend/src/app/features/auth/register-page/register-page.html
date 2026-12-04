@@ -1,7 +1,8 @@
 <section class="sd-card auth-card" aria-labelledby="register-title">
   <h1 id="register-title" class="auth-card__title">Create your account</h1>
   <p class="auth-card__intro">
-    Start with a customer account. You can apply to become a merchant or courier afterwards.
+    Choose how you will use SwiftDrop. Courier and merchant accounts are reviewed by a dispatcher
+    before their tools are unlocked.
   </p>
 
   @if (serverError(); as message) {
@@ -9,6 +10,8 @@
   }
 
   <form class="auth-card__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <app-account-type-choice [control]="form.controls.accountType" idPrefix="register" />
+
     <div class="sd-field">
       <label class="sd-label" for="register-fullName">Full name</label>
       <input

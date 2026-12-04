@@ -75,6 +75,37 @@ describe('RegisterPage', () => {
     expect(navigate).toHaveBeenCalledWith('/customer');
   });
 
+  function choose(type: 'CUSTOMER' | 'COURIER' | 'MERCHANT') {
+    const radio = page.querySelector<HTMLInputElement>(`#register-accountType-${type}`)!;
+    radio.click();
+  }
+
+  it('offers only the public account types, with Customer selected', () => {
+    const radios = Array.from(page.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
+    expect(radios.map((r) => r.value)).toEqual(['CUSTOMER', 'COURIER', 'MERCHANT']);
+    expect(radios.find((r) => r.checked)?.value).toBe('CUSTOMER');
+    expect(page.querySelector('fieldset legend')?.textContent).toContain('Account type');
+    expect(page.textContent).not.toContain('Dispatcher');
+  });
+
+  for (const [type, target] of [
+    ['COURIER', '/courier/application'],
+    ['MERCHANT', '/merchant/application'],
+  ] as const) {
+    it(`continues to the ${type.toLowerCase()} application after creating the account`, async () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      choose(type);
+      fillValid();
+      await submit();
+
+      const request = http.expectOne('/api/v1/auth/register');
+      // The choice is never sent as a role: approval comes from a dispatcher.
+      expect(Object.keys(request.request.body)).toEqual(['fullName', 'email', 'password', 'phoneNumber']);
+      request.flush(tokenResponse(), { status: 201, statusText: 'Created' });
+      expect(navigate).toHaveBeenCalledWith(target);
+    });
+  }
+
   it('points to login when the email is already registered, until the email changes', async () => {
     fillValid();
     await submit();

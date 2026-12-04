@@ -78,14 +78,26 @@ describe('LoginPage', () => {
     expect(navigate).toHaveBeenCalledWith('/dispatcher');
   });
 
-  it('sends a merchant to the merchant dashboard', async () => {
+  it('sends a merchant-only account to the merchant dashboard', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fill('merchant@example.com', 'Secret-pass-1');
     await submit();
 
-    http.expectOne('/api/v1/auth/login').flush(tokenResponse({ ...exampleUser, roles: ['CUSTOMER', 'MERCHANT'] }));
+    http.expectOne('/api/v1/auth/login').flush(tokenResponse({ ...exampleUser, roles: ['MERCHANT'] }, 'access-1', 'MERCHANT'));
 
     expect(navigate).toHaveBeenCalledWith('/merchant/dashboard');
+  });
+
+  it('asks a person holding several roles which one to use', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    fill('merchant@example.com', 'Secret-pass-1');
+    await submit();
+
+    http
+      .expectOne('/api/v1/auth/login')
+      .flush(tokenResponse({ ...exampleUser, roles: ['CUSTOMER', 'MERCHANT'] }, 'access-1', 'MERCHANT'));
+
+    expect(navigate).toHaveBeenCalledWith('/choose-role');
   });
 
   it('explains a wrong password in its own words and keeps what was typed', async () => {

@@ -11,8 +11,8 @@ import {
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { homeFor, safeReturnUrl } from '../../../core/auth/auth.guards';
-import { AuthService, GOOGLE_LOGIN_URL } from '../../../core/auth/auth.service';
+import { afterLogin } from '../../../core/auth/auth.guards';
+import { AuthService, GOOGLE_LOGIN_URL, activeRoles } from '../../../core/auth/auth.service';
 import { errorMessage } from '../../../core/auth/problem-messages';
 import { PasswordField } from '../../../shared/components/password-field/password-field';
 
@@ -63,10 +63,10 @@ export class LoginPage {
     this.auth.login({ email: email.trim(), password }).subscribe({
       next: (user) => {
         // Back to the page that asked for login, otherwise to this user's own start page.
+        // Someone holding several roles chooses which one to act as first.
         const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-        const roles = user?.roles ?? [];
-        const isMerchant = roles.includes('MERCHANT');
-        let target = safeReturnUrl(returnUrl, homeFor(user));
+        const isMerchant = activeRoles(user).includes('MERCHANT');
+        let target = afterLogin(user, returnUrl);
         if (isMerchant && (target === '/customer' || target.startsWith('/customer/'))) {
           target = '/merchant/dashboard';
         }

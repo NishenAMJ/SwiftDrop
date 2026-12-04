@@ -1,6 +1,12 @@
 import { Routes } from '@angular/router';
 
-import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
+import {
+  accountTypeGuard,
+  authGuard,
+  guestGuard,
+  roleChoiceGuard,
+  roleGuard,
+} from './core/auth/auth.guards';
 
 export const routes: Routes = [
   // Gateway redirects are navigation only; the booking form verifies payment server-side.
@@ -38,6 +44,22 @@ export const routes: Routes = [
         canActivate: [guestGuard],
         loadComponent: () =>
           import('./features/auth/register-page/register-page').then((m) => m.RegisterPage),
+      },
+      {
+        // A new Google user chooses Customer, Courier or Merchant before anything else.
+        path: 'onboarding/account-type',
+        title: 'Choose your account type | SwiftDrop',
+        canActivate: [authGuard, accountTypeGuard],
+        loadComponent: () =>
+          import('./features/auth/account-type-page/account-type-page').then((m) => m.AccountTypePage),
+      },
+      {
+        // Someone holding several roles chooses which one this session acts as.
+        path: 'choose-role',
+        title: 'Choose how to continue | SwiftDrop',
+        canActivate: [authGuard, roleChoiceGuard],
+        loadComponent: () =>
+          import('./features/auth/choose-role-page/choose-role-page').then((m) => m.ChooseRolePage),
       },
       {
         path: 'auth/callback',

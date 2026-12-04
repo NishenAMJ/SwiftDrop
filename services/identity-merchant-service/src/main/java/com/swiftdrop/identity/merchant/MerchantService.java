@@ -49,6 +49,7 @@ public class MerchantService {
     @Transactional
     public MerchantResponse apply(UUID userId, MerchantApplicationRequest request) {
         Instant now = clock.instant();
+        userService.recordAccountTypeChosen(userId);
         Merchant existing = merchants.findByUserId(userId).orElse(null);
         if (existing != null) {
             if (existing.getStatus() != ApplicationStatus.REJECTED) {

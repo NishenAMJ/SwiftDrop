@@ -50,6 +50,16 @@ public class UserController {
         return UserResponse.from(userService.updateProfile(userId(jwt), request.fullName(), request.phoneNumber()));
     }
 
+    /**
+     * A new Google user chose to stay a customer, so the frontend stops asking. Merchants and
+     * couriers choose by applying instead (see ChooseAccountTypeRequest).
+     */
+    @PostMapping("/users/me/account-type")
+    UserResponse chooseAccountType(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ChooseAccountTypeRequest request) {
+        return UserResponse.from(userService.recordAccountTypeChosen(userId(jwt)));
+    }
+
     @GetMapping("/users")
     PageResponse<UserResponse> list(@RequestParam(required = false) RoleName role,
             @RequestParam(required = false) UserStatus status,

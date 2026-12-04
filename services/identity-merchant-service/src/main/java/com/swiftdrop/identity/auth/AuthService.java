@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.swiftdrop.identity.common.ApiException;
 import com.swiftdrop.identity.token.AccessTokenService;
 import com.swiftdrop.identity.token.AccessTokenService.IssuedAccessToken;
+import com.swiftdrop.identity.user.RoleName;
 import com.swiftdrop.identity.user.User;
 import com.swiftdrop.identity.user.UserResponse;
 import com.swiftdrop.identity.user.UserService;
@@ -53,7 +54,28 @@ public class AuthService {
             refreshTokens.revokeAll(user.getId());
             userService.requireActive(user);
         }
-        return new AuthResult(tokenResponse(user, rotation.authMethod()), rotation.rawToken());
+        return new AuthResult(tokenResponse(user, rotation.authMethod(), rotation.activeRole()), rotation.rawToken());
+    }
+
+    /**
+     * Makes this login act as another of the user's roles: new access token carrying only that
+     * role, and a rotated refresh token that keeps it. The refresh cookie must belong to the
+     * caller. Nothing changes if the user doesn't hold the role (a pending application is not a
+     * role), so a refused switch leaves the session as it was.
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public AuthResult switchRole(UUID callerId, String rawRefreshToken, RoleName role) {
+        UUID owner = refreshTokens.ownerOf(rawRefreshToken).orElseThrow(RefreshTokenService::invalid);
+        if (!owner.equals(callerId)) {
+            throw RefreshTokenService.invalid();
+        }
+        User user = userService.get(callerId);
+        userService.requireActive(user);
+        if (user.isMustChangePassword() || !user.hasRole(role)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ROLE_NOT_HELD", "Your account doesn't have this role.");
+        }
+        RefreshTokenService.Rotation rotation = refreshTokens.rotate(rawRefreshToken, role);
+        return new AuthResult(tokenResponse(user, rotation.authMethod(), role), rotation.rawToken());
     }
 
     /**
@@ -87,12 +109,13 @@ public class AuthService {
 
     private AuthResult startSession(User user, String authMethod) {
         String refreshToken = refreshTokens.create(user.getId(), authMethod);
-        return new AuthResult(tokenResponse(user, authMethod), refreshToken);
+        return new AuthResult(tokenResponse(user, authMethod, null), refreshToken);
     }
 
-    private TokenResponse tokenResponse(User user, String authMethod) {
-        IssuedAccessToken token = accessTokens.issue(user, authMethod);
-        return new TokenResponse(token.value(), "Bearer", token.expiresInSeconds(), UserResponse.from(user));
+    private TokenResponse tokenResponse(User user, String authMethod, RoleName requestedRole) {
+        IssuedAccessToken token = accessTokens.issue(user, authMethod, requestedRole);
+        return new TokenResponse(token.value(), "Bearer", token.expiresInSeconds(), UserResponse.from(user),
+                token.activeRole());
     }
 
     /** {@code response} goes in the body, {@code refreshToken} in the cookie. */

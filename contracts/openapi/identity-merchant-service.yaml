@@ -132,8 +132,8 @@ paths:
       summary: Get a new access token using the refresh-token cookie
       description: |
         Reads the `sd_refresh` cookie, replaces it with a new one (the old one stops working)
-        and returns a new access token. Roles in the new token reflect any approvals or
-        suspensions since the last token.
+        and returns a new access token. The token keeps the login's active role (see
+        `switch-role`) and reflects any approvals or suspensions since the last token.
       security:
         - refreshCookie: []
       responses:
@@ -151,6 +151,53 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '403':
           description: '`ACCOUNT_SUSPENDED`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /api/v1/auth/switch-role:
+    post:
+      tags: [Auth]
+      operationId: switchRole
+      summary: Act as another of the signed-in user's roles
+      description: |
+        For a person holding several roles (for example CUSTOMER and COURIER). Returns a new
+        access token carrying only the chosen role and replaces the `sd_refresh` cookie with one
+        that keeps the choice on later refreshes. Needs the caller's access token and the refresh
+        cookie of the same user. A pending application is not a role, so it can't be chosen.
+        If the user later loses the role (suspension), refreshes fall back to their most
+        specialised remaining role.
+      security:
+        - bearerAuth: []
+          refreshCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/Role' }
+      responses:
+        '200':
+          description: New role-limited access token
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SetRefreshCookie' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401':
+          description: |
+            `UNAUTHENTICATED` (no access token) or `REFRESH_TOKEN_INVALID` (missing, expired or
+            revoked cookie, or a cookie belonging to another user)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403':
+          description: '`ROLE_NOT_HELD` or `ACCOUNT_SUSPENDED`'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -276,6 +323,30 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/UpdateMeRequest' }
+      responses:
+        '200':
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/ValidationFailed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+
+  /api/v1/users/me/account-type:
+    post:
+      tags: [Users]
+      operationId: chooseAccountType
+      summary: Choose to stay a customer (new Google users)
+      description: |
+        Records that the user has chosen their account type, so `accountTypeChosen` becomes
+        true. Only `CUSTOMER` is accepted: merchants and couriers choose by submitting their
+        application (`POST /api/v1/merchants` or `POST /api/v1/couriers`), which also records
+        the choice. Grants no role. Calling it again changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChooseAccountTypeRequest' }
       responses:
         '200':
           description: Updated user
@@ -1081,6 +1152,13 @@ components:
         user:
           $ref: '#/components/schemas/User'
           description: Included for login, register and refresh; omitted for API-key tokens.
+        activeRole:
+          allOf: [{ $ref: '#/components/schemas/Role' }]
+          description: |
+            The one role this access token carries (role-limited sessions). A login starts as
+            the user's most specialised role (DISPATCHER, MERCHANT, COURIER, CUSTOMER) and can
+            switch with `POST /api/v1/auth/switch-role`. Omitted for API-key tokens and while a
+            new dispatcher must change the initial password.
 
     JwkSet:
       type: object
@@ -1102,7 +1180,8 @@ components:
     # ------------------------------------------------ users
     User:
       type: object
-      required: [id, email, fullName, roles, status, authProviders, mustChangePassword, createdAt]
+      required: [id, email, fullName, roles, status, authProviders, mustChangePassword, createdAt,
+                 accountTypeChosen]
       properties:
         id: { type: string, format: uuid }
         email: { $ref: '#/components/schemas/Email' }
@@ -1128,6 +1207,29 @@ components:
           format: uuid
           description: Present when the user has a merchant application in any status
         createdAt: { type: string, format: date-time }
+        merchantApplicationStatus:
+          allOf: [{ $ref: '#/components/schemas/ApplicationStatus' }]
+          description: |
+            Status of the user's merchant application; absent if they never applied. The
+            MERCHANT role is only in `roles` while this is APPROVED.
+        courierApplicationStatus:
+          allOf: [{ $ref: '#/components/schemas/ApplicationStatus' }]
+          description: |
+            Status of the user's courier application; absent if they never applied. The
+            COURIER role is only in `roles` while this is APPROVED.
+        accountTypeChosen:
+          type: boolean
+          description: |
+            False only for a new Google user who has not yet chosen Customer, Merchant or
+            Courier. The frontend then asks them; see `POST /api/v1/users/me/account-type`.
+
+    ChooseAccountTypeRequest:
+      type: object
+      required: [accountType]
+      properties:
+        accountType:
+          type: string
+          enum: [CUSTOMER]
 
     UpdateMeRequest:
       type: object

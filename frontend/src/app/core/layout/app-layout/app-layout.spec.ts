@@ -4,21 +4,21 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { exampleUser, tokenResponse } from '../../../testing/auth-fixtures';
-import { AuthUser } from '../../auth/auth.models';
+import { AuthUser, Role } from '../../auth/auth.models';
 import { AuthService } from '../../auth/auth.service';
 import { AppLayout } from './app-layout';
 
 describe('AppLayout', () => {
   let http: HttpTestingController;
 
-  async function signedInAs(user: AuthUser) {
+  async function signedInAs(user: AuthUser, activeRole?: Role) {
     TestBed.configureTestingModule({
       imports: [AppLayout],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     http = TestBed.inject(HttpTestingController);
     TestBed.inject(AuthService).login({ email: user.email, password: 'x' }).subscribe();
-    http.expectOne('/api/v1/auth/login').flush(tokenResponse(user));
+    http.expectOne('/api/v1/auth/login').flush(tokenResponse(user, 'access-1', activeRole));
     const fixture = TestBed.createComponent(AppLayout);
     await fixture.whenStable();
     return fixture;
@@ -41,8 +41,8 @@ describe('AppLayout', () => {
     expect(page.querySelector('.app-header__role')?.textContent).toContain('Customer');
   });
 
-  it('shows a merchant only Dashboard and My Bookings', async () => {
-    const page = (await signedInAs({ ...exampleUser, roles: ['CUSTOMER', 'MERCHANT'] }))
+  it('shows a merchant session only merchant tools, plus switching role', async () => {
+    const page = (await signedInAs({ ...exampleUser, roles: ['CUSTOMER', 'MERCHANT'] }, 'MERCHANT'))
       .nativeElement as HTMLElement;
     expect(links(page)).toEqual([
       'API keys',
@@ -53,11 +53,17 @@ describe('AppLayout', () => {
       'Payment history',
       'Ledger and settlements',
       'Merchant account',
-      'Customer portal',
-      'Become a courier',
       'Your account',
+      'Switch role',
     ]);
     expect(page.querySelector('.app-header__role')?.textContent).toContain('Merchant');
+  });
+
+  it('does not invite a merchant acting as a customer to become a merchant again', async () => {
+    const page = (await signedInAs({ ...exampleUser, roles: ['CUSTOMER', 'MERCHANT'] }, 'CUSTOMER'))
+      .nativeElement as HTMLElement;
+    expect(links(page)).toEqual(['Customer portal', 'Become a courier', 'Your account', 'Switch role']);
+    expect(page.querySelector('.app-header__role')?.textContent).toContain('Customer');
   });
 
   it('shows dispatchers their tools and nothing for customers', async () => {

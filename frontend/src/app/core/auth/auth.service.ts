@@ -1,6 +1,17 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, finalize, firstValueFrom, map, shareReplay, switchMap, tap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  defer,
+  finalize,
+  firstValueFrom,
+  map,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
 
 import {
   AuthUser,
@@ -37,6 +48,9 @@ export class AuthService {
    * change an initial password: then the token has none, so no role-specific screen would work.
    */
   readonly roles = computed<readonly Role[]>(() => activeRoles(this.currentUser()));
+
+  /** Every role the account holds, whichever one this session acts as. */
+  readonly heldRoles = computed<readonly Role[]>(() => heldRoles(this.currentUser()));
 
   hasRole(role: Role): boolean {
     return this.roles().includes(role);
@@ -97,20 +111,69 @@ export class AuthService {
       .pipe(switchMap(() => this.refresh()));
   }
 
+  /**
+   * A new Google user chose to stay a customer, so they are not asked again. Merchants and
+   * couriers choose by submitting their application instead. Grants no role.
+   */
+  chooseCustomerAccount(): Observable<AuthUser> {
+    return this.http
+      .post<AuthUser>('/api/v1/users/me/account-type', { accountType: 'CUSTOMER' })
+      .pipe(
+        // The user object doesn't know which role this session acts as; keep it.
+        map((user) => ({ ...user, activeRole: this.currentUser()?.activeRole })),
+        tap((user) => this.currentUser.set(user)),
+      );
+  }
+
+  /**
+   * Act as another of the account's roles. Identity checks the role is held and returns a token
+   * carrying only that role. Needs the access token as well as the refresh cookie, so an expired
+   * access token is refreshed once and the switch retried.
+   */
+  switchRole(role: Role): Observable<AuthUser> {
+    const send = defer(() =>
+      this.startSession(
+        this.http.post<TokenResponse>(
+          `${AUTH_API}/switch-role`,
+          { role },
+          { headers: { Authorization: `Bearer ${this.accessToken}` } },
+        ),
+      ),
+    );
+    return send.pipe(
+      catchError((error: unknown) =>
+        error instanceof HttpErrorResponse && error.status === 401
+          ? this.refresh().pipe(switchMap(() => send))
+          : throwError(() => error),
+      ),
+    );
+  }
+
   private startSession(request: Observable<TokenResponse>): Observable<AuthUser> {
     return request.pipe(
-      tap((response) => {
+      map((response) => {
         this.accessToken = response.accessToken;
-        this.currentUser.set(response.user ?? null);
+        const user = response.user ? { ...response.user, activeRole: response.activeRole } : null;
+        this.currentUser.set(user);
+        return user as AuthUser;
       }),
-      map((response) => response.user as AuthUser),
     );
   }
 }
 
+/**
+ * Roles the access token actually carries: only the active role (role-limited sessions), or
+ * none while a new dispatcher must change the initial password. An older identity that sends no
+ * active role gets the full list.
+ */
 export function activeRoles(user: AuthUser | null | undefined): readonly Role[] {
   if (!user || user.mustChangePassword) {
     return [];
   }
-  return user.roles;
+  return user.activeRole ? [user.activeRole] : user.roles;
+}
+
+/** Every role the account holds (none until a new dispatcher changes the initial password). */
+export function heldRoles(user: AuthUser | null | undefined): readonly Role[] {
+  return !user || user.mustChangePassword ? [] : user.roles;
 }

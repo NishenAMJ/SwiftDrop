@@ -173,6 +173,8 @@ export class MerchantApplicationPage implements OnInit {
       next: (merchant) => {
         this.submitting.set(false);
         this.submitted.set(false);
+        // Lets the session know the new application status, so home leads back to this page.
+        this.auth.refresh().subscribe({ error: () => undefined });
         this.notice.set(
           wasRejected
             ? 'Application sent again. A dispatcher will review it.'
@@ -192,7 +194,9 @@ export class MerchantApplicationPage implements OnInit {
       this.prefill(merchant);
     }
     // Approved while signed in: the session still has the old roles until a refresh.
-    if (merchant.status === 'APPROVED' && !this.isMerchant()) {
+    // Only when the account doesn't hold the role yet: someone who chose to act as a customer
+    // stays one.
+    if (merchant.status === 'APPROVED' && !this.auth.heldRoles().includes('MERCHANT')) {
       this.auth.refresh().subscribe({ error: () => undefined });
     }
   }

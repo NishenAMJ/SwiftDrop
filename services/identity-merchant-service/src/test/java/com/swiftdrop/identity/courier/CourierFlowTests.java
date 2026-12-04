@@ -52,7 +52,8 @@ class CourierFlowTests extends ApiTestSupport {
             .andExpect(jsonPath("$.lastDecision.decidedBy").exists());
 
         Session courier = session(refresh(applicant.refreshToken()).andReturn());
-        assertThat((List<String>) claims(courier.accessToken()).read("$.roles")).containsExactly("CUSTOMER", "COURIER");
+        // Tokens are role-limited: the new courier acts as a courier (they hold CUSTOMER too).
+        assertThat((List<String>) claims(courier.accessToken()).read("$.roles")).containsExactly("COURIER");
         getWithToken("/api/v1/couriers/me", courier.accessToken())
             .andExpect(jsonPath("$.status").value("APPROVED"))
             .andExpect(jsonPath("$.lastDecision.decidedBy").doesNotExist());

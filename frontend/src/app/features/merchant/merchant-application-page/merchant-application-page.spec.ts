@@ -117,6 +117,11 @@ describe('MerchantApplicationPage', () => {
     expect(page.querySelector('[role="status"]')?.textContent).toContain('Application sent');
     expect(page.querySelector('.sd-badge')?.textContent).toContain('Pending approval');
     expect(page.querySelector('form')).toBeNull();
+    // The session learns the new status (and that a new Google user has chosen), so going home
+    // later leads back here instead of to the account-type question.
+    http
+      .expectOne('/api/v1/auth/refresh')
+      .flush(tokenResponse({ ...exampleUser, merchantApplicationStatus: 'PENDING', accountTypeChosen: true }));
   });
 
   it('shows the rejection reason and lets the applicant resubmit the same details', async () => {
