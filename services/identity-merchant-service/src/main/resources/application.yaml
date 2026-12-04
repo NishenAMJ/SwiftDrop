@@ -1,6 +1,6 @@
 server:
   port: 8081
-
+  forward-headers-strategy: framework
 spring:
   config:
     # Local runs from the service directory or the SwiftDrop root.
@@ -70,9 +70,13 @@ swiftdrop:
     # Google login is on only when both are set. Redirect URIs to register with Google:
     # http://localhost:4200/login/oauth2/code/google (via the frontend dev proxy) and
     # http://localhost:8081/login/oauth2/code/google (direct)
+
     google:
       client-id: ${GOOGLE_CLIENT_ID:}
       client-secret: ${GOOGLE_CLIENT_SECRET:}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8081/login/oauth2/code/google}
+
+
     # Where the browser goes after Google login: {frontend-base-url}/auth/callback
     frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:4200}
     # Per service instance, in memory. "requests per period", refilled smoothly.
