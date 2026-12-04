@@ -178,8 +178,19 @@ jobs:
       - run: npm run build
       - run: npm test -- --no-watch
 
+  
   deploy-data:
+    name: deploy Data EC2
+    needs: [production-config, backend, payment, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
       - name: Inspect GitHub OIDC claims
         shell: bash
         run: |
@@ -206,24 +217,12 @@ jobs:
           payload = token.split(".")[1]
           payload += "=" * (-len(payload) % 4)
 
-          claims = json.loads(
-              base64.urlsafe_b64decode(payload)
-          )
+          claims = json.loads(base64.urlsafe_b64decode(payload))
 
           for key in ("iss", "aud", "sub", "repository", "ref", "event_name"):
               print(f"{key}: {claims.get(key)}")
           PY
 
-    name: deploy Data EC2
-    needs: [production-config, backend, payment, frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      id-token: write
-      contents: read
-
-    steps:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -263,4 +262,3 @@ jobs:
             --instance-id "i-0a7518158fb8ab63c" \
             --query '{Status:Status,Output:StandardOutputContent,Errors:StandardErrorContent}' \
             --output json
-
