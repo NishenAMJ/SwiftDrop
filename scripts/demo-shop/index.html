@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanka Threads (demo shop)</title>
+<style>
+  :root {
+    --ink: #1f2328; --muted: #5b636e; --line: #d9dde3; --page: #f6f4ef; --card: #ffffff;
+    --brand: #8a3b12; --brand-ink: #ffffff; --ok: #1a7f37; --ok-bg: #e9f6ec; --bad: #b42318; --bad-bg: #fdecea;
+    --code: #0f172a; --code-ink: #e2e8f0;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--page); }
+  header { background: var(--brand); color: var(--brand-ink); padding: 14px 24px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 1.4rem; letter-spacing: .02em; }
+  header p { margin: 0; opacity: .85; font-size: .9rem; }
+  main { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; padding: 24px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 24px; }
+  h2 { margin: 0 0 4px; font-size: 1.15rem; }
+  h3 { margin: 16px 0 8px; font-size: 1rem; }
+  .hint { color: var(--muted); font-size: .9rem; margin: 0 0 16px; }
+  .products { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .product { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .product .art { height: 70px; border-radius: 8px; display: grid; place-items: center; font-size: 2rem; background: #f3ebe3; }
+  .product strong { font-size: .95rem; }
+  .product .price { color: var(--muted); font-size: .9rem; }
+  .qty { display: flex; align-items: center; gap: 6px; }
+  .qty button { width: 44px; height: 44px; font-size: 1.2rem; }
+  .qty output { min-width: 2ch; text-align: center; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  label, legend { font-weight: 600; font-size: .9rem; }
+  input, select { font: inherit; min-height: 44px; padding: 8px 10px; border: 1px solid #b8bec7; border-radius: 8px; background: #fff; }
+  fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px 4px; margin: 0 0 12px; }
+  .choice { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 400; }
+  .choice input { min-height: auto; width: 18px; height: 18px; }
+  button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 8px; border: 1px solid #b8bec7; background: #fff; color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 600; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .total { display: flex; justify-content: space-between; font-weight: 700; font-size: 1.1rem; padding: 12px 0; border-top: 1px solid var(--line); margin-top: 8px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .error-text { color: var(--bad); font-size: .85rem; }
+  .panel-head { display: flex; align-items: center; gap: 10px; }
+  .panel-head .logo { width: 28px; height: 28px; border-radius: 6px; background: #1d4ed8; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .85rem; }
+  .keystate { font-family: ui-monospace, Menlo, monospace; font-size: .85rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+  .result { border-radius: 10px; padding: 14px; margin-top: 12px; }
+  .result.ok { background: var(--ok-bg); border: 1px solid #a7d8b4; }
+  .result.bad { background: var(--bad-bg); border: 1px solid #f2b8b2; }
+  .result dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; }
+  .result dt { color: var(--muted); }
+  .result dd { margin: 0; font-weight: 600; }
+  .tracking { font-family: ui-monospace, Menlo, monospace; font-size: 1.1rem; }
+  ol.log { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+  ol.log li { background: var(--code); color: var(--code-ink); border-radius: 8px; padding: 10px 12px; font: .82rem/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+  .status { display: inline-block; padding: 0 6px; border-radius: 4px; font-weight: 700; }
+  .s2 { background: #166534; } .s4, .s5, .s0 { background: #991b1b; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+  pre { background: var(--code); color: var(--code-ink); padding: 12px; border-radius: 8px; overflow: auto; font-size: .8rem; max-height: 320px; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .empty { color: var(--muted); font-style: italic; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: no-preference) { .result { animation: pop .25s ease-out; } @keyframes pop { from { transform: translateY(4px); opacity: 0; } } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lanka Threads</h1>
+  <p>Demo online shop. Its orders are delivered by SwiftDrop, sent automatically through a merchant API key.</p>
+</header>
+
+<main>
+  <!-- LEFT: the shop as its customer sees it -->
+  <div>
+    <section class="card" aria-labelledby="shop-h">
+      <h2 id="shop-h">Shop</h2>
+      <p class="hint">What the shop's customer sees. Nothing here knows about SwiftDrop.</p>
+      <div class="products" id="products"></div>
+    </section>
+
+    <section class="card" aria-labelledby="checkout-h">
+      <h2 id="checkout-h">Checkout</h2>
+      <p class="hint">Sample customer details are filled in. Change them if you like.</p>
+      <form id="checkout" novalidate>
+        <div class="grid2">
+          <div class="field"><label for="name">Full name</label><input id="name" name="name" autocomplete="off" required value="Nimal Perera"></div>
+          <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" inputmode="tel" autocomplete="off" required value="0719876543"></div>
+        </div>
+        <div class="field"><label for="street">Street address</label><input id="street" name="street" autocomplete="off" required value="5 Lake Road"></div>
+        <div class="grid2">
+          <div class="field"><label for="city">City</label><input id="city" name="city" autocomplete="off" required value="Kandy"></div>
+          <div class="field">
+            <label for="zone">Delivery area</label>
+            <select id="zone" name="zone">
+              <option value="COLOMBO">Colombo District</option>
+              <option value="GAMPAHA">Gampaha District</option>
+              <option value="KANDY" selected>Kandy District</option>
+            </select>
+          </div>
+        </div>
+        <fieldset>
+          <legend>Payment</legend>
+          <label class="choice"><input type="radio" name="payment" value="COD" checked> Cash on delivery</label>
+          <label class="choice"><input type="radio" name="payment" value="ONLINE"> Paid by card</label>
+        </fieldset>
+        <label class="choice"><input type="checkbox" name="urgent"> Express delivery</label>
+        <div class="total"><span>Cart total</span><span id="total">LKR 0</span></div>
+        <p id="checkout-error" class="error-text" role="alert" hidden></p>
+        <button class="primary" type="submit" id="place">Place order</button>
+      </form>
+    </section>
+  </div>
+
+  <!-- RIGHT: the shop's back office -->
+  <div>
+    <section class="card" aria-labelledby="int-h">
+      <div class="panel-head"><span class="logo" aria-hidden="true">SD</span><h2 id="int-h">SwiftDrop integration</h2></div>
+      <p class="hint">The shop's back office. When an order is placed, the shop's server sends it to SwiftDrop at <code id="sd-url">…</code>.</p>
+
+      <h3>Shop settings</h3>
+      <form id="keyform" class="row" autocomplete="off">
+        <div class="field" style="flex:1 1 260px; margin:0">
+          <label for="apikey">Merchant API key</label>
+          <input id="apikey" type="password" placeholder="sd_live_…" aria-describedby="key-help" spellcheck="false">
+        </div>
+        <button type="submit" style="align-self:flex-end">Save key</button>
+      </form>
+      <p id="key-help" class="hint" style="margin-top:6px">Create one in SwiftDrop under Merchant → API keys. The key is kept on the shop's server only. Saved key: <span class="keystate" id="keystate">none</span></p>
+
+      <div id="result" aria-live="polite"></div>
+    </section>
+
+    <section class="card" aria-labelledby="log-h">
+      <h2 id="log-h">Behind the scenes</h2>
+      <p class="hint">The calls the shop's server just made to SwiftDrop.</p>
+      <ol class="log" id="log"><li style="background:none;color:var(--muted);padding:0" class="empty">No calls yet.</li></ol>
+      <details id="payload-box" hidden><summary>Order sent to SwiftDrop (JSON)</summary><pre id="payload"></pre></details>
+      <div class="row" style="margin-top:12px">
+        <button type="button" id="resend" disabled aria-describedby="resend-help">Send the last order again</button>
+      </div>
+      <p id="resend-help" class="hint" style="margin-top:6px">Sends the same order reference again. SwiftDrop should refuse it as a duplicate.</p>
+    </section>
+
+    <section class="card" aria-labelledby="orders-h">
+      <h2 id="orders-h">Orders sent to SwiftDrop</h2>
+      <div id="orders"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ART = { tee: '👕', sarong: '🧣', tea: '🍵' };
+const cart = { tee: 2, sarong: 0, tea: 1 };
+let products = {};
+
+const lkr = (n) => 'LKR ' + Number(n).toLocaleString('en-LK', { maximumFractionDigits: 2 });
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return res.json();
+}
+
+function renderProducts() {
+  $('products').innerHTML = Object.entries(products).map(([id, p]) => `
+    <div class="product">
+      <div class="art" aria-hidden="true">${ART[id] || '📦'}</div>
+      <strong>${esc(p.name)}</strong>
+      <span class="price">${lkr(p.price)} · ${p.weightKg} kg</span>
+      <div class="qty" role="group" aria-label="Quantity of ${esc(p.name)}">
+        <button type="button" data-id="${id}" data-d="-1" aria-label="Remove one ${esc(p.name)}">−</button>
+        <output aria-live="polite" id="q-${id}">${cart[id] || 0}</output>
+        <button type="button" data-id="${id}" data-d="1" aria-label="Add one ${esc(p.name)}">+</button>
+      </div>
+    </div>`).join('');
+  renderTotal();
+}
+
+function renderTotal() {
+  const total = Object.entries(cart).reduce((s, [id, q]) => s + (products[id]?.price || 0) * q, 0);
+  $('total').textContent = lkr(total);
+}
+
+$('products').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  const id = b.dataset.id;
+  cart[id] = Math.max(0, Math.min(20, (cart[id] || 0) + Number(b.dataset.d)));
+  $('q-' + id).textContent = cart[id];
+  renderTotal();
+});
+
+function renderLog(log) {
+  if (!log || !log.length) return;
+  $('log').innerHTML = log.map((c, i) => `
+    <li><span aria-hidden="true">${i + 1}.</span> ${esc(c.method)} ${esc(c.url)}<br>
+    &nbsp;&nbsp;${esc(c.auth)}<br>
+    &nbsp;&nbsp;→ <span class="status s${String(c.status)[0]}">${c.status || 'no response'}</span> in ${c.ms} ms${c.note ? ' · ' + esc(c.note) : ''}</li>`).join('');
+}
+
+function renderResult(r) {
+  if (r.ok) {
+    const o = r.order;
+    $('result').innerHTML = `<div class="result ok" tabindex="-1" id="result-box">
+      <strong>Order accepted by SwiftDrop</strong>
+      <dl>
+        <dt>Tracking number</dt><dd class="tracking">${esc(o.trackingNumber)}</dd>
+        <dt>Shop reference</dt><dd>${esc(o.merchantReference)}</dd>
+        <dt>Delivery fee</dt><dd>${lkr(o.deliveryFee)} (set by SwiftDrop)</dd>
+        <dt>Payment</dt><dd>${o.paymentMethod === 'COD' ? 'Cash on delivery, ' + lkr(o.codAmount) : 'Paid online'}</dd>
+        <dt>Status</dt><dd>${esc(o.status)}</dd>
+        <dt>Source</dt><dd>${esc(o.source)}</dd>
+      </dl></div>`;
+  } else {
+    $('result').innerHTML = `<div class="result bad" tabindex="-1" id="result-box"><strong>Order not sent</strong><p style="margin:6px 0 0">${esc(r.error)}</p></div>`;
+  }
+  $('result-box').focus();
+}
+
+function renderOrders(orders) {
+  if (!orders.length) { $('orders').innerHTML = '<p class="empty">None yet.</p>'; return; }
+  $('orders').innerHTML = `<table>
+    <thead><tr><th scope="col">Reference</th><th scope="col">Tracking</th><th scope="col">Customer</th><th scope="col">Payment</th><th scope="col">Fee</th></tr></thead>
+    <tbody>${orders.map((o) => `<tr>
+      <td>${esc(o.reference)}</td><td class="tracking" style="font-size:.85rem">${esc(o.trackingNumber)}</td>
+      <td>${esc(o.customer)}<br><span class="hint">${esc(o.city)}</span></td>
+      <td>${o.paymentMethod === 'COD' ? 'Cash on delivery' : 'Card'}</td><td>${lkr(o.deliveryFee)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function show(r) {
+  renderLog(r.log);
+  if (r.sent) { $('payload').textContent = JSON.stringify(r.sent, null, 2); $('payload-box').hidden = false; }
+  renderResult(r);
+}
+
+async function refresh() {
+  const cfg = await api('/api/config');
+  $('sd-url').textContent = cfg.swiftdropUrl;
+  $('keystate').textContent = cfg.key || 'none';
+  $('resend').disabled = !cfg.canResend;
+  renderOrders(cfg.orders);
+  return cfg;
+}
+
+async function busy(button, label, work) {
+  const old = button.textContent;
+  button.disabled = true; button.textContent = label; button.setAttribute('aria-busy', 'true');
+  try { await work(); } finally { button.textContent = old; button.removeAttribute('aria-busy'); button.disabled = false; await refresh(); }
+}
+
+$('keyform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await api('/api/key', { apiKey: $('apikey').value });
+  $('apikey').value = '';
+  $('keystate').textContent = r.key || 'none';
+});
+
+$('checkout').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const err = $('checkout-error');
+  let firstBad = null;
+  for (const id of ['name', 'phone', 'street', 'city']) {
+    const bad = !$(id).value.trim();
+    $(id).setAttribute('aria-invalid', String(bad));
+    if (bad) { $(id).setAttribute('aria-describedby', 'checkout-error'); firstBad = firstBad || $(id); } else { $(id).removeAttribute('aria-describedby'); }
+  }
+  if (firstBad) { err.textContent = 'Fill in the highlighted fields.'; err.hidden = false; firstBad.focus(); return; }
+  err.hidden = true;
+  const data = new FormData(form);
+  await busy($('place'), 'Placing order…', async () => {
+    show(await api('/api/checkout', {
+      items: cart, name: data.get('name'), phone: data.get('phone'), street: data.get('street'),
+      city: data.get('city'), zone: data.get('zone'), payment: data.get('payment'), urgent: data.get('urgent') === 'on',
+    }));
+  });
+});
+
+$('resend').addEventListener('click', () => busy($('resend'), 'Sending…', async () => show(await api('/api/resend', {}))));
+
+refresh().then((cfg) => { products = cfg.products; renderProducts(); });
+</script>
+</body>
+</html>
