@@ -313,6 +313,27 @@ class IdentityEventIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void courierEventsAreRoutedToTheIdentityQueueAndIgnored() {
+        // Identity blocks its whole outbox on an unroutable event, so courier.* must reach a queue.
+        UUID eventId = UUID.randomUUID();
+        String courierApproved = """
+                {
+                  "eventId": "%s",
+                  "eventType": "courier.approved",
+                  "version": 1,
+                  "occurredAt": "2026-11-01T10:00:00Z",
+                  "producer": "identity-merchant-service",
+                  "data": { "userId": "%s", "status": "APPROVED" }
+                }
+                """.formatted(eventId, UUID.randomUUID());
+
+        rabbitTemplate.convertAndSend(RabbitConfig.IDENTITY_EXCHANGE, "courier.approved", courierApproved);
+
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertTrue(processedEventRepository.existsByEventIdAndConsumer(eventId, IdentityEventHandler.CONSUMER)));
+    }
+
+    @Test
     void unreadableJsonThrowsAmqpRejectAndDontRequeue() {
         Message msg = createJsonMessage("hello");
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(msg));

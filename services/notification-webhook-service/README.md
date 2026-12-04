@@ -17,7 +17,7 @@ API contract: [`contracts/openapi/notification-webhook-service.yaml`](../../cont
 
 | Queue (owned by this service) | Exchange | Routing keys | What happens |
 |---|---|---|---|
-| `notification-webhook-service.identity-events` | `swiftdrop.identity` | `user.*`, `merchant.*` | Keep a copy of contact details; welcome email; merchant approved / rejected / suspended email; pause or resume a suspended merchant's webhooks |
+| `notification-webhook-service.identity-events` | `swiftdrop.identity` | `user.*`, `merchant.*`, `courier.*` | Keep a copy of contact details; welcome email; merchant approved / rejected / suspended email; pause or resume a suspended merchant's webhooks. `courier.*` is accepted and ignored, because identity stops publishing all events while one has no queue. |
 | `notification-webhook-service.parcel-notifications` | `swiftdrop.parcel`, `swiftdrop.delivery` | `parcel.status-changed` | Email (all statuses) and mock SMS (out for delivery, delivered, failed) to the customer |
 | `notification-webhook-service.parcel-webhooks` | `swiftdrop.parcel`, `swiftdrop.delivery` | `parcel.status-changed` | Queue a signed webhook delivery for each active subscription of the parcel's merchant |
 | `notification-webhook-service.dead-letter` | (default exchange) | | Messages that still fail after 3 tries, or cannot be read |

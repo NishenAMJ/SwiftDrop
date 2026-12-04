@@ -82,6 +82,16 @@ public class RabbitConfig {
         return BindingBuilder.bind(identityEventsQueue).to(identityExchange).with("merchant.*");
     }
 
+    /**
+     * Identity publishes every event as mandatory and in order: an event that no queue receives
+     * blocks all later identity events (including user.registered). No other service consumes
+     * courier.* yet, so this queue accepts them and IdentityEventHandler records and ignores them.
+     */
+    @Bean
+    public Binding courierEventsBinding(Queue identityEventsQueue, TopicExchange identityExchange) {
+        return BindingBuilder.bind(identityEventsQueue).to(identityExchange).with("courier.*");
+    }
+
     @Bean
     public Binding parcelStatusFromParcelExchangeBinding(Queue parcelNotificationsQueue, TopicExchange parcelExchange) {
         return BindingBuilder.bind(parcelNotificationsQueue).to(parcelExchange).with(ROUTING_KEY_PARCEL_STATUS_CHANGED);
