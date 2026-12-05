@@ -45,7 +45,6 @@ export class AppLayout {
 
   protected readonly user = this.auth.user;
   protected readonly menuOpen = signal(false);
-  protected readonly currentUrl = signal(this.router.url);
   protected readonly signingOut = signal(false);
 
   protected readonly home = computed(() => homeFor(this.user()));
@@ -61,27 +60,22 @@ export class AppLayout {
     const groups: NavGroup[] = [];
 
     if (has('DISPATCHER')) {
-      groups.push(
-        { heading: 'Dashboard', items: [{ label: 'Overview', path: '/dispatcher', exact: true }] },
-        { heading: 'Warehouse operations', items: [
+      groups.push({
+        heading: 'Dispatcher',
+        items: [
+          { label: 'Overview', path: '/dispatcher', exact: true },
           { label: 'Warehouse overview', path: '/warehouse', exact: true },
-          { label: 'Warehouses', path: '/warehouse/warehouses', exact: true },
-          { label: 'Arrivals', path: '/warehouse/intake', exact: true },
-          { label: 'Sorting', path: '/warehouse/sorting', exact: true },
-          { label: 'Transfers', path: '/warehouse/transfers', exact: true },
-        ] },
-        { heading: 'Bookings & delivery', items: [
-          { label: 'Courier assignments', path: '/dispatcher/assignments' },
-          { label: 'Delivery issues', path: '/dispatcher/delivery-issues' },
+          { label: 'Warehouses', path: '/warehouse/warehouses' },
+          { label: 'Parcel intake', path: '/warehouse/intake' },
+          { label: 'Parcel sorting', path: '/warehouse/sorting' },
+          { label: 'Parcel transfers', path: '/warehouse/transfers' },
           { label: 'Courier categories', path: '/dispatcher/courier-categories' },
           { label: 'Couriers', path: '/dispatcher/courier-fleet' },
-        ] },
-        { heading: 'People', items: [
+          { label: 'Courier assignments', path: '/dispatcher/assignments' },
+          { label: 'Delivery issues', path: '/dispatcher/delivery-issues' },
           { label: 'Merchant applications', path: '/dispatcher/merchants' },
-          { label: 'Courier applications', path: '/dispatcher/couriers', exact: true },
+          { label: 'Courier applications', path: '/dispatcher/couriers' },
           { label: 'Users', path: '/dispatcher/users' },
-        ] },
-        { heading: 'Settings & reports', items: [
           { label: 'Delivery zones', path: '/dispatcher/delivery-zones' },
           { label: 'Pricing rules', path: '/dispatcher/pricing-rules' },
           { label: 'Payments and refunds', path: '/dispatcher/payments' },
@@ -89,8 +83,8 @@ export class AppLayout {
           { label: 'Merchant finance', path: '/dispatcher/merchant-finance' },
           { label: 'Tracking reports', path: '/tracking/reports' },
           { label: 'Failed webhooks', path: '/webhooks/failed' },
-        ] },
-      );
+        ],
+      });
     }
     if (has('MERCHANT')) {
       groups.push({
@@ -142,18 +136,8 @@ export class AppLayout {
     // Close the mobile menu once a link has been followed.
     const subscription = this.router.events
       .pipe(filter((event) => event instanceof NavigationEnd))
-      .subscribe(() => {
-        this.menuOpen.set(false);
-        this.currentUrl.set(this.router.url);
-      });
+      .subscribe(() => this.menuOpen.set(false));
     inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
-  }
-
-  protected isGroupActive(group: NavGroup): boolean {
-    const url = this.currentUrl().split(/[?#]/, 1)[0];
-    return group.items.some((item) =>
-      item.exact ? url === item.path : url === item.path || url.startsWith(item.path + '/'),
-    );
   }
 
   protected toggleMenu(): void {

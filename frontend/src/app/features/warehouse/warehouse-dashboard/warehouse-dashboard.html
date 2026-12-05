@@ -28,6 +28,20 @@
     </div>
   </div>
 
+  <nav class="sd-card warehouse-shortcuts" aria-label="Warehouse workflow shortcuts">
+    <div>
+      <h2>Operations shortcuts</h2>
+      <p>Open the next warehouse task directly.</p>
+    </div>
+    <div class="warehouse-shortcuts__links">
+      <a class="sd-button sd-button--secondary" routerLink="/warehouse/intake">Record arrival</a>
+      <a class="sd-button sd-button--secondary" routerLink="/warehouse/sorting">Sort parcel</a>
+      <a class="sd-button sd-button--secondary" routerLink="/warehouse/transfers">
+        Manage transfers
+      </a>
+    </div>
+  </nav>
+
   <section class="sd-card warehouse-selector" aria-labelledby="warehouse-selection-heading">
     <div>
       <h2 id="warehouse-selection-heading">Select warehouse</h2>
@@ -73,7 +87,7 @@
     <section class="warehouse-summary" aria-labelledby="warehouse-summary-heading">
       <div class="warehouse-summary__heading">
         <div>
-          <h2 id="warehouse-summary-heading">Current workload · {{ data.warehouse.name }}</h2>
+          <h2 id="warehouse-summary-heading">{{ data.warehouse.name }}</h2>
           <p>
             {{ data.warehouse.code }} · {{ data.warehouse.city }},
             {{ data.warehouse.district }}
@@ -83,54 +97,6 @@
           {{ warehouseStatusLabel(data.warehouse.status) }}
         </span>
       </div>
-
-      <p class="warehouse-task-intro">Choose the next action for this warehouse. Counts reflect its current recorded workload.</p>
-      <section class="sd-card warehouse-next-tasks" aria-labelledby="warehouse-next-tasks-heading">
-        <div class="warehouse-section-heading">
-          <div>
-            <h3 id="warehouse-next-tasks-heading">Recent tasks</h3>
-            <p>Parcels recently recorded here that need sorting or transfer preparation.</p>
-          </div>
-        </div>
-        @if (recentTasks().length > 0) {
-          <ul class="warehouse-next-tasks__list">
-            @for (parcel of recentTasks(); track parcel.id) {
-              <li>
-                <span class="warehouse-reference">{{ parcel.parcelReference }}</span>
-                <span class="sd-badge" [class]="statusBadgeClass(parcel.state)">
-                  {{ parcelStateLabel(parcel.state) }}
-                </span>
-                <a class="sd-button sd-button--secondary"
-                  [routerLink]="parcel.state === 'ARRIVED' ? '/warehouse/sorting' : '/warehouse/transfers'">
-                  {{ parcel.state === 'ARRIVED' ? 'Sort parcel' : 'Prepare transfer' }}
-                </a>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="warehouse-empty">No recent parcels need sorting or transfer preparation. Use the actions below for the full workload.</p>
-        }
-      </section>
-      <nav class="warehouse-task-links" aria-label="Next warehouse tasks">
-        @if (data.arrivedParcels > 0) {
-          <a class="sd-button sd-button--secondary" routerLink="/warehouse/sorting">
-            Sort {{ data.arrivedParcels }} awaiting parcel{{ data.arrivedParcels === 1 ? '' : 's' }}
-          </a>
-        }
-        @if (data.sortedParcels > 0) {
-          <a class="sd-button sd-button--secondary" routerLink="/warehouse/transfers">
-            Prepare {{ data.sortedParcels }} sorted parcel{{ data.sortedParcels === 1 ? '' : 's' }}
-          </a>
-        }
-        @if (data.incomingTransfers > 0) {
-          <a class="sd-button sd-button--secondary" routerLink="/warehouse/transfers">
-            Review {{ data.incomingTransfers }} incoming transfer{{ data.incomingTransfers === 1 ? '' : 's' }}
-          </a>
-        }
-        @if (data.arrivedParcels === 0 && data.sortedParcels === 0 && data.incomingTransfers === 0) {
-          <p>No sorting or transfer tasks are waiting here. Record a physical arrival when a parcel reaches this warehouse.</p>
-        }
-      </nav>
 
       <div class="warehouse-metrics">
         <article class="sd-card warehouse-metric">
@@ -159,18 +125,6 @@
         </article>
       </div>
     </section>
-
-    <nav class="sd-card warehouse-shortcuts" aria-label="Warehouse workflow">
-      <div>
-        <h2>Warehouse workflow</h2>
-        <p>Confirm arrival, sort the parcel, then dispatch or receive a transfer.</p>
-      </div>
-      <div class="warehouse-shortcuts__links">
-        <a class="sd-button sd-button--secondary" routerLink="/warehouse/intake">Record arrival</a>
-        <a class="sd-button sd-button--secondary" routerLink="/warehouse/sorting">Sort parcel</a>
-        <a class="sd-button sd-button--secondary" routerLink="/warehouse/transfers">Manage transfers</a>
-      </div>
-    </nav>
 
     <section class="sd-card warehouse-table-card" aria-labelledby="recent-parcels-heading">
       <div class="warehouse-section-heading">
