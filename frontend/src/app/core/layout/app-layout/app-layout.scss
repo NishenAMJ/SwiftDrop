@@ -124,6 +124,31 @@
   color: var(--sd-text-secondary);
 }
 
+.app-nav__summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: var(--sd-space-2) var(--sd-space-3);
+  color: var(--sd-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: var(--sd-radius-control);
+}
+
+.app-nav__summary:hover {
+  background: var(--sd-surface-subtle);
+}
+
+.app-nav__summary:focus-visible {
+  outline: 2px solid var(--sd-brand);
+  outline-offset: 2px;
+}
+
+.app-nav__group[open] .app-nav__summary {
+  color: var(--sd-brand-pressed);
+}
+
 .app-nav__list {
   display: flex;
   flex-direction: column;

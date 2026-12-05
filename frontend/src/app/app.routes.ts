@@ -88,15 +88,6 @@ export const routes: Routes = [
       import('./features/dispatcher/dispatcher.routes').then((m) => m.DISPATCHER_ROUTES),
   },
   {
-    path: 'warehouse',
-    title: 'Warehouse operations | SwiftDrop',
-    canActivate: [roleGuard('DISPATCHER')],
-    loadComponent: () =>
-      import('./features/warehouse/warehouse-dashboard/warehouse-dashboard').then(
-        (m) => m.WarehouseDashboard,
-      ),
-  },
-  {
     // Signed-in screens in the role-aware app layout. Every child also checks its own role.
     path: '',
     canActivate: [authGuard],

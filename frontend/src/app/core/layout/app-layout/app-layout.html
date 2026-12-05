@@ -61,8 +61,8 @@
   <div class="app-sidebar" [class.app-sidebar--open]="menuOpen()">
     <nav id="app-nav" class="app-nav" [class.app-nav--open]="menuOpen()" aria-label="Main">
       @for (group of navGroups(); track group.heading) {
-        <div class="app-nav__group">
-          <h2 class="app-nav__heading" [id]="'nav-' + group.heading">{{ group.heading }}</h2>
+        <details class="app-nav__group" [open]="isGroupActive(group)">
+          <summary class="app-nav__summary" [id]="'nav-' + group.heading">{{ group.heading }}</summary>
           <ul class="app-nav__list" [attr.aria-labelledby]="'nav-' + group.heading">
             @for (item of group.items; track item.path) {
               <li>
@@ -78,7 +78,7 @@
               </li>
             }
           </ul>
-        </div>
+        </details>
       }
     </nav>
   </div>

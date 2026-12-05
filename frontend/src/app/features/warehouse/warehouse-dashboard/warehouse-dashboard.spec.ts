@@ -68,10 +68,10 @@ describe('WarehouseDashboard', () => {
     expect(page.querySelector('a[href="/warehouse/intake"]')?.textContent).toContain(
       'Record arrival',
     );
-    expect(page.querySelector('a[href="/warehouse/sorting"]')?.textContent).toContain(
+    expect([...page.querySelectorAll('a[href="/warehouse/sorting"]')].map((link) => link.textContent).join(' ')).toContain(
       'Sort parcel',
     );
-    expect(page.querySelector('a[href="/warehouse/transfers"]')?.textContent).toContain(
+    expect([...page.querySelectorAll('a[href="/warehouse/transfers"]')].map((link) => link.textContent).join(' ')).toContain(
       'Manage transfers',
     );
     expect(warehouseService.dashboard).toHaveBeenCalledWith('warehouse-1');
