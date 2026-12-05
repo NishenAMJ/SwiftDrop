@@ -63,17 +63,47 @@ public class RabbitMqConfig {
 
     @Bean
     Binding parcelEventsBinding(Queue parcelPricingQueue, TopicExchange parcelPricingExchange) {
-        return BindingBuilder.bind(parcelPricingQueue).to(parcelPricingExchange).with("parcel.*");
+        return BindingBuilder.bind(parcelPricingQueue).to(parcelPricingExchange).with("parcel.booked");
     }
 
     @Bean
     Binding deliveryParcelEventsBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
-        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("parcel.*");
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("parcel.received-at-warehouse");
     }
 
     @Bean
     Binding deliveryStatusEventsBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
-        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("delivery.*");
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("delivery.assigned");
+    }
+
+    @Bean
+    Binding deliveryTransferredBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("parcel.transferred");
+    }
+
+    @Bean
+    Binding deliveryPickedUpBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("delivery.picked-up");
+    }
+
+    @Bean
+    Binding deliveryInTransitBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("delivery.in-transit");
+    }
+
+    @Bean
+    Binding deliveryOutForDeliveryBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("delivery.out-for-delivery");
+    }
+
+    @Bean
+    Binding deliveryDeliveredBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("delivery.delivered");
+    }
+
+    @Bean
+    Binding deliveryFailedBinding(Queue deliveryQueue, TopicExchange deliveryOperationsExchange) {
+        return BindingBuilder.bind(deliveryQueue).to(deliveryOperationsExchange).with("delivery.failed");
     }
 
     @Bean
