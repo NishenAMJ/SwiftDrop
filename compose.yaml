@@ -212,6 +212,7 @@ services:
       IDENTITY_JWKS_URI: ${GATEWAY_IDENTITY_JWKS_URI:-http://identity-merchant-service:8081/.well-known/jwks.json}
       IDENTITY_SERVICE_URI: ${GATEWAY_IDENTITY_SERVICE_URI:-http://identity-merchant-service:8081}
       PARCEL_SERVICE_URI: ${GATEWAY_PARCEL_SERVICE_URI:-http://parcel-pricing-service:8082}
+      PRICING_SERVICE_URI: ${PRICING_SERVICE_URI:-http://parcel-pricing-service:8082}
       DELIVERY_SERVICE_URI: ${GATEWAY_DELIVERY_SERVICE_URI:-http://delivery-operations-service:8083}
       TRACKING_SERVICE_URI: ${GATEWAY_TRACKING_SERVICE_URI:-http://tracking-reporting-service:8084}
       PAYMENT_SERVICE_URI: http://payment-settlement-service:8085
