@@ -239,7 +239,7 @@ jobs:
             --instance-ids "i-0a7518158fb8ab63c" \
             --document-name "AWS-RunShellScript" \
             --comment "SwiftDrop Data CI dry run" \
-            --parameters "{\"commands\":[\"sudo -u ubuntu env DEPLOY=false /home/ubuntu/SwiftDrop/scripts/deploy-data.sh HEAD ${{ github.sha }}\"]}" \
+            --parameters "{\"commands\":[\"sudo -u ubuntu env DEPLOY=true /home/ubuntu/SwiftDrop/scripts/deploy-data.sh HEAD ${{ github.sha }}\"]}" \
             --query 'Command.CommandId' \
             --output text)
 
