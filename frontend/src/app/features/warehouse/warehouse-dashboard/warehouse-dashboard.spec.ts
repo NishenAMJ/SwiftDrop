@@ -77,6 +77,28 @@ describe('WarehouseDashboard', () => {
     expect(warehouseService.dashboard).toHaveBeenCalledWith('warehouse-1');
   });
 
+  it('shows the next action for recently arrived and sorted parcels', async () => {
+    warehouseService.dashboard.mockReturnValue(of({
+      ...dashboard,
+      recentParcels: [
+        { id: 'arrival-1', parcelReference: 'SWD-ARRIVED', warehouseId: 'warehouse-1',
+          warehouseCode: 'CMB-01', state: 'ARRIVED', arrivedAt: '2026-11-01T08:00:00Z',
+          notes: null, updatedAt: '2026-11-01T08:00:00Z' },
+        { id: 'sorted-1', parcelReference: 'SWD-SORTED', warehouseId: 'warehouse-1',
+          warehouseCode: 'CMB-01', state: 'SORTED', arrivedAt: '2026-11-01T08:00:00Z',
+          notes: null, updatedAt: '2026-11-01T08:00:00Z' },
+      ],
+    }));
+    const page = await createPage();
+    const rows = [...page.querySelectorAll('.warehouse-next-tasks__list li')];
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('SWD-ARRIVED');
+    expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/warehouse/sorting');
+    expect(rows[1].textContent).toContain('SWD-SORTED');
+    expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('/warehouse/transfers');
+  });
+
   it('shows a safe retry message when warehouses cannot be loaded', async () => {
     warehouseService.list.mockReturnValueOnce(
       throwError(() => new Error('private server exception')),

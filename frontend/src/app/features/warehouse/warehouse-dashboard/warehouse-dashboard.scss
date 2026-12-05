@@ -218,3 +218,33 @@ tbody tr:last-child td {
   align-items: center;
   gap: var(--sd-space-3);
 }
+
+.warehouse-next-tasks {
+  padding: var(--sd-space-4);
+}
+
+.warehouse-next-tasks h3 {
+  margin: 0;
+}
+
+.warehouse-next-tasks__list {
+  margin: var(--sd-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.warehouse-next-tasks__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sd-space-3);
+  padding-block: var(--sd-space-2);
+}
+
+.warehouse-next-tasks__list li + li {
+  border-top: 1px solid var(--sd-border);
+}
+
+.warehouse-next-tasks__list a {
+  margin-inline-start: auto;
+}

@@ -85,6 +85,32 @@
       </div>
 
       <p class="warehouse-task-intro">Choose the next action for this warehouse. Counts reflect its current recorded workload.</p>
+      <section class="sd-card warehouse-next-tasks" aria-labelledby="warehouse-next-tasks-heading">
+        <div class="warehouse-section-heading">
+          <div>
+            <h3 id="warehouse-next-tasks-heading">Recent tasks</h3>
+            <p>Parcels recently recorded here that need sorting or transfer preparation.</p>
+          </div>
+        </div>
+        @if (recentTasks().length > 0) {
+          <ul class="warehouse-next-tasks__list">
+            @for (parcel of recentTasks(); track parcel.id) {
+              <li>
+                <span class="warehouse-reference">{{ parcel.parcelReference }}</span>
+                <span class="sd-badge" [class]="statusBadgeClass(parcel.state)">
+                  {{ parcelStateLabel(parcel.state) }}
+                </span>
+                <a class="sd-button sd-button--secondary"
+                  [routerLink]="parcel.state === 'ARRIVED' ? '/warehouse/sorting' : '/warehouse/transfers'">
+                  {{ parcel.state === 'ARRIVED' ? 'Sort parcel' : 'Prepare transfer' }}
+                </a>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="warehouse-empty">No recent parcels need sorting or transfer preparation. Use the actions below for the full workload.</p>
+        }
+      </section>
       <nav class="warehouse-task-links" aria-label="Next warehouse tasks">
         @if (data.arrivedParcels > 0) {
           <a class="sd-button sd-button--secondary" routerLink="/warehouse/sorting">

@@ -4,6 +4,7 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   signal,
 } from '@angular/core';
@@ -55,6 +56,11 @@ export class WarehouseDashboard implements OnInit {
   protected readonly warehouseControl = new FormControl('', { nonNullable: true });
   protected readonly warehouses = signal<Warehouse[]>([]);
   protected readonly dashboard = signal<WarehouseDashboardData | null>(null);
+  protected readonly recentTasks = computed(() =>
+    (this.dashboard()?.recentParcels ?? [])
+      .filter((parcel) => parcel.state === 'ARRIVED' || parcel.state === 'SORTED')
+      .slice(0, 5),
+  );
   protected readonly loadingWarehouses = signal(true);
   protected readonly loadingDashboard = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
